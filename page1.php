@@ -158,9 +158,81 @@
                 'description' => [
                     '5.7K video and high-quality 360-degree stills',
                     '1/2.3-inch CMOS sensor',
-                    '2.25-inch touchscreen for control'
+                    '2.25-inch touchscreen for control',
+                    'Advanced stitching algorithms for seamless 360 images'
                 ],
-                'price' => '₱168,998.00'
+                'price' => '₱36,850.30'
+            ],
+            [
+                'name' => 'AKASO V50 Pro',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '4K/30fps video recording',
+                    '2-inch touchscreen',
+                    'Waterproof up to 131 feet with case',
+                    'Built-in WiFi and HDMI output'
+                ],
+                'price' => '₱8,645.00'
+            ],
+            [
+                'name' => 'Insta360 Ace Pro 2',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '5.7K video resolution',
+                    '360-degree camera',
+                    'FlowState stabilization',
+                    'Dual-lens design for immersive footage',
+                    'Waterproof up to 10 meters'
+                ],
+                'price' => '₱22,090.00'
+            ],
+            [
+                'name' => 'DJI Osmo Action 4',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '4K/120fps video, 1080p/240fps for slow motion',
+                    '155° field of view',
+                    'Front and rear screens',
+                    'RockSteady stabilization',
+                    'Waterproof to 11 meters'
+                ],
+                'price' => '₱22,790.00'
+            ],
+            [
+                'name' => 'DJI OSMO Pocket 3',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '4K/60fps video, 12MP photos',
+                    'Compact, pocket-sized design',
+                    '3-axis motorized gimbal for stabilization',
+                    '1/1.7-inch sensor',
+                    'Intelligent shooting modes (ActiveTrack, Timelapse)'
+                ],
+                'price' => '₱21,930.00'
+            ],
+            [
+                'name' => 'SJCAM SJ8 Pro',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '4K/60fps video resolutions',
+                    '12MP photos',
+                    '2.33-inch touchscreen',
+                    'EIS for steady footage',
+                    'Waterproof up to 30 meters with case'
+                ],
+                'price' => '₱13,650.00'
+            ],
+            [
+                'name' => 'GoPro HERO 13 Black',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '5.3K/60fps video resolution',
+                    '27MP photos',
+                    '2.27-inch front and rear touchscreens',
+                    'HyperSmooth 6.0 stabilization',
+                    'Waterproof up to 33 feet (10 meters) without a case'
+                ],
+                'price' => '₱25,990.00'
             ]
         ];
         ?>
