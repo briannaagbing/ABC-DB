@@ -109,8 +109,8 @@
             padding-bottom: 20px;
         }
 
-        .container { display: flex; gap: 20px; }
-        .card { border: 1px solid #ddd; padding: 20px; border-radius: 10px; width: 30%; }
+        .container { display: flex; flex-wrap: wrap; gap: 20px;}
+        .card { border: 1px solid #ddd; padding: 20px; border-radius: 10px; width: calc(33.33% - 20px);  box-sizing: border-box; }
         .card img { width: 100%; height: auto; }
         .card h3 { margin-top: 10px; }
         .card ul { padding-left: 20px; }
@@ -149,6 +149,16 @@
                     'Approx. 24.2MP full-frame CMOS sensor',
                     '6K RAW HDMI out, 4K 60p (6K Oversampling) & FHD 180p',
                     'Up to 40 fps & up to 8 stops image stabilization'
+                ],
+                'price' => '₱168,998.00'
+            ],
+            [
+                'name' => 'Ricoh THETA X 360 Degree Spherical Camera',
+                'image' => 'eos_r6_markii.jpg',
+                'description' => [
+                    '5.7K video and high-quality 360-degree stills',
+                    '1/2.3-inch CMOS sensor',
+                    '2.25-inch touchscreen for control'
                 ],
                 'price' => '₱168,998.00'
             ]
