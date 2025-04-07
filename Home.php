@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABC|DB</title>
+    <title>ABC |DB</title>
     <style>
     body {
         font-family: Arial, sans-serif;
@@ -99,7 +99,7 @@
     </main>
 
     <footer>
-        <p>&copy; 2025 ABC|DB. All rights reserved.</p>
+        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
     </footer>
 </body>
 

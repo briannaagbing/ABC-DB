@@ -10,7 +10,6 @@
             margin: 0;
             padding: 0;
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-
         }
 
         header {
@@ -136,7 +135,7 @@
     </div>
 
     <footer>
-        <p>&copy; 2025 ABC|DB. All rights reserved.</p>
+        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
     </footer>
 </body>
 </html>
