@@ -107,7 +107,7 @@
 <header>
 </header>
     <div class="sidenav">
-        <img src="logo-placeholder.png" alt="Logo" class="logo"><br>
+        <img src="pics/logo3.png" alt="Logo" class="logo"><br>
         <?php
         $categories = [
             "Action Camera" => "page1.php",
