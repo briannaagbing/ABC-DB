@@ -95,6 +95,16 @@ CREATE TABLE PaymentTable (
     FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID)
 );
 
+-- Picture Table
+CREATE TABLE ImageTable (
+	Image_ID INT(8) PRIMARY KEY NOT NULL,
+    Product_ID VARCHAR(8) NOT NULL,
+    Img_1 VARCHAR(15) NOT NULL,
+    Img_2 VARCHAR(15) NOT NULL,
+    Img_3 VARCHAR(15),
+    Img_4 VARCHAR(15),
+    FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
+);	
 
 
 INSERT INTO CategoryTable VALUES
@@ -299,6 +309,8 @@ INSERT INTO ProductTable (Product_ID, Category_ID, Product_name, Price) VALUES
 ('AC1204', 6, 'Joby GorillaPod 3K Kit', 7200), 
 ('AC1205', 6, 'Joby GorillaPod Video Pro 5K', 10080);
 
-SELECT *
+SELECT COUNT(*) AS TotalProducts
 FROM ProductTable;
+
+
 
