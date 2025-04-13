@@ -204,50 +204,62 @@ INSERT INTO ProductTable (Product_ID, Category_ID, Product_name, Price) VALUES
 ('S205', 5, 'RED DSMC2 HELIUM 8K S35', 1008000), 
 
 -- Accessories / Page 6  
+-- Bags
 ('AC101', 6, 'Lowepro ProTactic 450 AW II', 10080), 
 ('AC102', 6, 'Nomatic Camera Bag', 8400), 
 ('AC103', 6, 'Ona The Bowery', 7200), 
     
+-- Batteries
 ('AC201', 6, 'Canon LP-E6N', 2240), 
 ('AC202', 6, 'Fujifilm NP-W126S', 1120), 
 ('AC203', 6, 'GoPro Hero 9/10/11 Batteries (Enduro)', 1120), 
-    
+
+-- Battery Chargers
 ('AC301', 6, 'Anker PowerPort ATOM PD 2', 2240), 
 ('AC302', 6, 'Nikon MH-25a', 1120), 
 ('AC303', 6, 'Canon LC-E6E', 1120), 
-    
+
+-- Battery Grips
 ('AC401', 6, 'Canon BG-E20 Battery Grip', 8400), 
 ('AC402', 6, 'Fujifilm VPB-XT2 Vertical Power Booster Grip', 8400), 
 ('AC403', 6, 'Godox PB960 Power Pack', 9600), 
-    
+
+-- Flash Extenders
 ('AC501', 6, 'Fotodiox Pro Softbox for Speedlite', 3360), 
 ('AC502', 6, 'Lume Cube 2.0 Flash Extension', 3600), 
 ('AC503', 6, 'MagMod MagBounce', 2240), 
 	
+-- Films
 ('AC601', 6, 'Fujifilm Velvia 50', 1600),  
 ('AC602', 6, 'Impossible Project PX 680 Color Film', 2240), 
 ('AC603', 6, 'Kodak Portra 400', 1600), 
 ('AC604', 6, 'Polaroid Originals 600 Film', 1440), 
-    
+
+-- Lenses
 ('AC701', 6, 'Canon RF 85mm f/1.2L USM', 224000), 
 ('AC702', 6, 'Nikon AF-S Nikkor 70-200mm f/2.8E FL ED VR', 224000), 
 ('AC703', 6, 'Sony FE 70-200mm f/2.8 GM OSS', 224000), 
-    
+
+-- Microphones
 ('AC801', 6, 'Deity V-Mic D3 Pro', 8400), 
 ('AC802', 6, 'Rode Wireless GO II', 16800), 
 ('AC803', 6, 'Sennheiser EW 112P G4 Wireless Lavalier Microphone System', 32000), 
-    
+
+-- Straps    
 ('AC901', 6, 'Cotton Carrier Camera Harness', 7200), 
 ('AC902', 6, 'Hard Graft Camera Strap', 8400), 
 ('AC903', 6, 'HoldFast Gear MoneyMaker Dual Camera Strap', 16800), 
-     
+
+-- Stabilizers     
 ('AC1001', 6, 'Edelkrone Focus One V2 & Camera Stabilizer', 84000), 
 ('AC1002', 6, 'FeiyuTech AK2000C', 28000), 
-    
+ 
+-- Storage
 ('AC1101', 6, 'AC1001, CFExpress Type B (ProGrade Digital, SanDisk Extreme)', 16800), 
 ('AC1102', 6, 'Lexar Professional 2000x SD UHS-II', 9600), 
 ('AC1103', 6, 'Sony SF-G Tough Series SD UHS-II', 14400), 
-    
+
+-- Tripods    
 ('AC1201', 6, 'Benro S6 Video Tripod Kit', 28000), 
 ('AC1202', 6, 'Gitzo GT1545T Series 1 Traveler', 56000), 
 ('AC1203', 6, 'Joby GorillaPod Video Pro 5K', 10080);
