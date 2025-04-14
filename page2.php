@@ -1,3 +1,24 @@
+<?php
+    $servername = "localhost";
+    $username = "root";
+    $password = "";
+    $dbname = "ABC_DB";
+
+    try {
+        $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
+        $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $stmt = $conn->prepare("SELECT pt.Product_ID, pt.Category_ID, pt.Product_name, pt.Price, i.Img_1, i.Img_2, i.Img_3, i.Img_4
+
+            FROM ProductTable pt
+            LEFT JOIN ImageTable i ON pt.Product_ID = i.Product_ID");
+
+        $stmt->execute();
+        $movies = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        die("<div class='alert alert-danger' role='alert'>Connection failed: " . $e->getMessage() . "</div>");
+    }
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
