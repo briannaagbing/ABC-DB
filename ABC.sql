@@ -268,8 +268,8 @@ FROM ProductTable;
 
 SELECT * FROM ProductTable;
 
-DROP TABLE ProductTable;
-DROP DATABASE ABC_DB;
+-- DROP TABLE ProductTable;
+-- DROP DATABASE ABC_DB;
 
 -- Picture Table
 CREATE TABLE ImageTable (
