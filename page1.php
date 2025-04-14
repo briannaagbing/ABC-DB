@@ -37,7 +37,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>ABC|DB - Action Cameras </title>
+    <title>ABC|DB - Action Camera</title>
     <style>
         body { font-family: sans-serif; margin: 0; padding: 0; }
         header, footer {
@@ -151,7 +151,9 @@
 </header>
 
 <div class="sidenav">
-    <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+    <a href="Home2.php">
+        <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+    </a>
     <?php
     $categories = [
         "Action Camera" => "page1.php",

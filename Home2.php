@@ -6,7 +6,6 @@
     <title>ABC|DB - Home</title>
     <style>
         body {
-            font-family: Arial, sans-serif;
             margin: 0;
             padding: 0;
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -23,7 +22,7 @@
         .sidenav {
             
             height: 100%;
-            width: 200px;
+            width: 180px;
             position: fixed;
             top: 0;
             left: 0;
@@ -40,7 +39,9 @@
             display: block;
         }
         .sidenav a:hover {
-            background-color: #575757;
+            background-color: rgba(255, 255, 255, 0.14);
+            transform: scale(1.05);
+            transition: transform 0.2s;
         }
 
         footer {
@@ -99,7 +100,6 @@
             width: 150px; 
             margin: 0 auto; 
             display: block; 
-            padding-bottom: 20px;
         }
     </style>
 </head>
@@ -107,7 +107,9 @@
 <header>
 </header>
     <div class="sidenav">
-        <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+        <a href="Home2.php">
+            <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+        </a>
         <?php
         $categories = [
             "Action Camera" => "page1.php",
