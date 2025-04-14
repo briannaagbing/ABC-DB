@@ -58,6 +58,7 @@ CREATE TABLE SupplierTable (
 CREATE TABLE Supplier_ProductTable (
     Supplier_ID INT(5) NOT NULL,
     Product_ID VARCHAR(6) NOT NULL,
+    Date DATE NOT NULL,
     PRIMARY KEY (Supplier_ID, Product_ID),
     FOREIGN KEY (Supplier_ID) REFERENCES SupplierTable(Supplier_ID),
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
@@ -69,6 +70,7 @@ CREATE TABLE OrderTable (
     User_ID INT(5) NOT NULL,
     Product_ID VARCHAR(6) NOT NULL,
     Quantity INT(2) NOT NULL,
+    Date DATE NOT NULL,
     FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID),
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );
@@ -79,6 +81,7 @@ CREATE TABLE PurchasingTable (
     Product_ID VARCHAR(6) NOT NULL,
     Order_ID INT(5) NOT NULL,
     Admin_ID INT(2) NOT NULL,
+    Date DATE NOT NULL,
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID),
     FOREIGN KEY (Order_ID) REFERENCES OrderTable(Order_ID),
     FOREIGN KEY (Admin_ID) REFERENCES AdminTable(Admin_ID)
@@ -91,20 +94,11 @@ CREATE TABLE PaymentTable (
     User_ID INT(5) NOT NULL, -- Added User_ID
     Total_Price INT(6) NOT NULL,
     Payment_Method VARCHAR(50) NOT NULL,
+    Date DATE NOT NULL,
     FOREIGN KEY (Order_ID) REFERENCES OrderTable(Order_ID),
     FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID)
 );
 
--- Picture Table
-CREATE TABLE ImageTable (
-	Image_ID INT(8) PRIMARY KEY NOT NULL,
-    Product_ID VARCHAR(8) NOT NULL,
-    Img_1 VARCHAR(15) NOT NULL,
-    Img_2 VARCHAR(15) NOT NULL,
-    Img_3 VARCHAR(15),
-    Img_4 VARCHAR(15),
-    FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
-);	
 
 INSERT INTO CategoryTable VALUES
 
