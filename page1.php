@@ -41,7 +41,6 @@ $conn->close();
     <meta charset="UTF-8">
     <title>ABC|DB - Action Camera</title>
     <style>
-        /* your existing CSS styles here... unchanged */
         body { font-family: sans-serif; margin: 0; padding: 0; }
         header, footer {
             background-color: #5f6c5a;
