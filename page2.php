@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABC|DB - Digital Camera</title>
+    <title>ABC|DB - Action Camera</title>
     <style>
         body {
             font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
+
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
         }
@@ -22,16 +21,22 @@
         }
 
         .sidenav {
-            
+
             height: 100%;
             width: 180px;
             position: fixed;
             top: 0;
-            left: 0;
+            left: -150px;
             background-color: #5f6c5a;
             padding-top: 50px;
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
+            transition: left 0.3s ease;
+            overflow-x: hidden;
+            padding: 10px;
+        }
+        .sidenav:hover {
+        left: 0;
         }
         .sidenav a {
             padding: 10px 15px;
@@ -96,30 +101,40 @@
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 
         }
+
         .logo{
             width: 150px; 
             margin: 0 auto; 
             display: block; 
             padding-bottom: 20px;
         }
+
+        .container { display: flex; flex-wrap: wrap; gap: 20px;}
+        .card { border: 1px solid #ddd; padding: 20px; border-radius: 10px; width: calc(33.33% - 20px);  box-sizing: border-box; }
+        .card img { width: 100%; height: auto; }
+        .card h3 { margin-top: 10px; }
+        .card ul { padding-left: 20px; }
+        .price { font-weight: bold; color: #d9534f; }
+
     </style>
 </head>
 
-    <!-- /** array for products */  -->
-    <?php
-            $products = [
-                [
-                    'name' => 'EOS R8 (RF24-50mm f/4.5-6.3 IS STM)',
-                    'image' => 'eos_r8_24-50mm.jpg',
-                    'description' => [
-                        'Approx. 24.2MP full-frame CMOS sensor & approx. 461g',
-                        '4K 60p (6K oversampled) with Canon Log 3 & FHD 180p',
-                        'Up to 40 fps & EOS iTR AF X'
-                    ],
-                    'price' => '₱112,998.00'
-                ]
-            ];
-            ?>
+        <!-- /** array for products */  -->
+        <?php
+        $products = [
+            [
+                'name' => 'EOS R8 (RF24-50mm f/4.5-6.3 IS STM)',
+                'image' => 'eos_r8_24-50mm.jpg',
+                'description' => [
+                    'Approx. 24.2MP full-frame CMOS sensor & approx. 461g',
+                    '4K 60p (6K oversampled) with Canon Log 3 & FHD 180p',
+                    'Up to 40 fps & EOS iTR AF X'
+                ],
+                'price' => '₱112,998.00'
+            ]
+        ];
+        ?>
+
 
 <body>
     <header>
@@ -159,7 +174,7 @@
     </div>
 
     <footer>
-        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
+        <p>&copy; 2025 ABC|DB. All rights reserved.</p>
     </footer>
 </body>
 
