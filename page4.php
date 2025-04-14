@@ -48,7 +48,9 @@
 </header>
 
 <div class="sidenav">
-    <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+    <a href="Home2.php">
+        <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+    </a>
     <?php
     $categories = [
         "Action Camera" => "page1.php",
