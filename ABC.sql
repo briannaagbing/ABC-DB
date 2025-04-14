@@ -381,7 +381,7 @@ INSERT INTO ImageTable (Image_ID, Product_ID, Img_1, Img_2, Img_3, Img_4) VALUES
 
 (78, 'AC501', 'AC501_1.jpg', 'AC501_2.jpg', 'AC501_3.jpg', 'AC501_4.jpg'),
 (79, 'AC502', 'AC502_1.jpg', 'AC502_2.jpg', 'AC502_3.jpg', 'AC502_4.jpg'),
-(80, 'AC503', 'AC503_1.jpg', 'AC503_2.jpg', 'AC503_3.jpg', 'AC503_4.jpg');
+(80, 'AC503', 'AC503_1.jpg', 'AC503_2.jpg', 'AC503_3.jpg', 'AC503_4.jpg'),
 
 (81, 'AC601', 'AC601_1.jpg', 'AC601_2.jpg', 'AC601_3.jpg', 'AC601_4.jpg'),
 (82, 'AC602', 'AC602_1.jpg', 'AC602_2.jpg', 'AC602_3.jpg', 'AC602_4.jpg'),
