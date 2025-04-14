@@ -173,8 +173,8 @@ INSERT INTO ProductTable (Product_ID, Category_ID, Product_name, Price) VALUES
 ('PR106', 4, 'Sony Alpha a7 III', 99990),
 
 ('PR201', 4, 'Canon EOS 5D Mark IV', 139990),
-('PR203', 4, 'Canon EOS-1D X Mark III', 349990),
-('PR205', 4, 'Nikon D850', 149990),
+('PR202', 4, 'Canon EOS-1D X Mark III', 349990),
+('PR203', 4, 'Nikon D850', 149990),
 
 ('PR301', 4, 'Canon PowerShot G3 X', 59990),
 ('PR302', 4, 'Nikon Coolpix P1000', 49990),
