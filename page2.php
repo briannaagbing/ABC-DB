@@ -168,7 +168,7 @@
 </div>
 
 <div class="main">
-    <h1>Action Camera</h1>
+    <h1>Digital Camera</h1>
     <div class="container">
         <?php foreach ($products as $p): ?>
             <?php
