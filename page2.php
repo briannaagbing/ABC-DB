@@ -2,7 +2,7 @@
     $servername = "localhost";
     $username = "root";
     $password = "";
-    $dbname = "ABC_DB";
+    $dbname = "abc_db";
 
     try {
         $conn = new PDO("mysql:host=$servername;dbname=$dbname", $username, $password);
@@ -13,7 +13,7 @@
             LEFT JOIN ImageTable i ON pt.Product_ID = i.Product_ID");
 
         $stmt->execute();
-        $movies = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (PDOException $e) {
         die("<div class='alert alert-danger' role='alert'>Connection failed: " . $e->getMessage() . "</div>");
     }
@@ -154,31 +154,20 @@
     </style>
 </head>
 
-        <!-- /** array for products */  -->
         <?php
-        $products = [
-            [
-                'name' => 'Canon PowerShot V1',
-                'image' => 'PR101_1.jpg',
+        $dynamicProducts = [];
+        foreach ($products as $row) {
+            $dynamicProducts[] = [
+                'name' => $row['Product_name'],
+                'image' => $row['Img_1'], // You can extend this to a gallery view later
                 'description' => [
-                    'Approx. 24.2MP full-frame CMOS sensor & approx. 461g',
-                    '4K 60p (6K oversampled) with Canon Log 3 & FHD 180p',
-                    'Up to 40 fps & EOS iTR AF X'
+                    'Category ID: ' . $row['Category_ID'],
+                    'More details can be added here...'
                 ],
-                'price' => '₱112,998.00'
-            ],
-
-            [
-                'name' => 'Canon PowerShot V1',
-                'image' => 'PR101_1.jpg',
-                'description' => [
-                    'Approx. 24.2MP full-frame CMOS sensor & approx. 461g',
-                    '4K 60p (6K oversampled) with Canon Log 3 & FHD 180p',
-                    'Up to 40 fps & EOS iTR AF X'
-                ],
-                'price' => '₱112,998.00'
-            ]
-        ];
+                'price' => '₱' . number_format($row['Price'], 2)
+            ];
+        }
+        $products = $dynamicProducts;
         ?>
 
 
