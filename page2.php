@@ -23,7 +23,7 @@
         .sidenav {
 
             height: 100%;
-            width: 180px;
+            width: 1300px;
             position: fixed;
             top: 0;
             left: -150px;
