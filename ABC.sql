@@ -405,9 +405,20 @@ INSERT INTO ImageTable (Image_ID, Product_ID, Img_1, Img_2, Img_3, Img_4) VALUES
 (100, 'AC1202', 'AC1202_1.jpg', 'AC1202_2.jpg', NULL, NULL),
 (101, 'AC1203', 'AC1203_1.jpg', 'AC1203_2.jpg', NULL, NULL);
 
+CREATE TABLE DescriptionTable (
+	Desc_ID INT(8) PRIMARY KEY NOT NULL,
+    Product_ID VARCHAR(8) NOT NULL,
+    Dimension VARCHAR(200) NOT NULL,
+    Features VARCHAR(255) NOT NULL,
+    Special_Features VARCHAR(255),
+    Stock INT NOT NULL,
+    FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
+);
 
+INSERT INTO DescriptionTable VALUES
 
-
+(1, 'A101', 
+'
 
 
 
