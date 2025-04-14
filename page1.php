@@ -144,7 +144,7 @@
         <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
         <?php
         $categories = [
-            "Action Camera" => "page1.php",
+            "Camera" => "page1.php",
             "Digital Camera" => "page2.php",
             "Film Camera" => "page3.php",
             "Professional Camera" => "page4.php",
