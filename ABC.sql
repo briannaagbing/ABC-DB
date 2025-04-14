@@ -284,9 +284,9 @@ CREATE TABLE ImageTable (
 
 INSERT INTO ImageTable (Image_ID, Product_ID, Img_1, Img_2, Img_3, Img_4) VALUES
 
-(1, 'A101', 'A101_1.jpg', 'A101_2.jpg', 'A101_3.jpg', 'A101_4.jpg'),
-(2, 'A102', 'A102_1.jpg', 'A102_2.jpg', 'A102_3.jpg', 'A102_4.jpg'),
-(3, 'A103', 'A103_1.jpg', 'A103_2.jpg', 'A103_3.jpg', 'A103_4.jpg'),
+(1, 'A101', 'A101_1.webp', 'A101_2.webp', 'A101_3.webp', NULL),
+(2, 'A102', 'A102_1.jpg', 'A102_2.jpg', 'A102_3.jpeg', 'A102_4.jpg'),
+(3, 'A103', 'A103_1.webp', 'A103_2.webp', 'A103_3.jpg', NULL),
 
 (4, 'A201', 'A201_1.jpg', 'A201_2.jpg', 'A201_3.jpg', 'A201_4.jpg'),
 (5, 'A202', 'A202_1.jpg', 'A202_2.jpg', 'A202_3.jpg', 'A202_4.jpg'),
