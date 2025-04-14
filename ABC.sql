@@ -288,128 +288,128 @@ INSERT INTO ImageTable (Image_ID, Product_ID, Img_1, Img_2, Img_3, Img_4) VALUES
 (2, 'A102', 'A102_1.jpg', 'A102_2.jpg', 'A102_3.jpeg', 'A102_4.jpg'),
 (3, 'A103', 'A103_1.webp', 'A103_2.webp', 'A103_3.jpg', NULL),
 
-(4, 'A201', 'A201_1.jpg', 'A201_2.jpg', 'A201_3.jpg', 'A201_4.jpg'),
-(5, 'A202', 'A202_1.jpg', 'A202_2.jpg', 'A202_3.jpg', 'A202_4.jpg'),
-(6, 'A203', 'A203_1.jpg', 'A203_2.jpg', 'A203_3.jpg', 'A203_4.jpg'),
-(7, 'A204', 'A204_1.jpg', 'A204_2.jpg', 'A204_3.jpg', 'A204_4.jpg'),
+(4, 'A201', 'A201_1.webp', 'A201_2.jpeg', 'A201_3.webp', 'A201_4.webp'),
+(5, 'A202', 'A202_1.webp', 'A202_2.webp', 'A202_3.webp', 'A202_4.webp'),
+(6, 'A203', 'A203_1.webp', 'A203_2.webp', 'A203_3.webp', 'A203_4.webp'),
+(7, 'A204', 'A204_1.webp', 'A204_2.jpeg', 'A204_3.ong', 'A204_4.webp'),
 
-(8, 'A301', 'A301_1.jpg', 'A301_2.jpg', 'A301_3.jpg', 'A301_4.jpg'),
-(9, 'A302', 'A302_1.jpg', 'A302_2.jpg', 'A302_3.jpg', 'A302_4.jpg'),
-(10, 'A303', 'A303_1.jpg', 'A303_2.jpg', 'A303_3.jpg', 'A303_4.jpg'),
-(11, 'A304', 'A304_1.jpg', 'A304_2.jpg', 'A304_3.jpg', 'A304_4.jpg'),
+(8, 'A301', 'A301_1.webp', 'A301_2.webp', 'A301_3.webp', 'A301_4.webp'),
+(9, 'A302', 'A302_1.jpg', 'A302_2.webp', 'A302_3.jpg', 'A302_4.jpg'),
+(10, 'A303', 'A303_1.jpg', 'A303_2.webp', 'A303_3.webp', 'A303_4.jpg'),
+(11, 'A304', 'A304_1.png', 'A304_2.jpg', 'A304_3.jpg', NULL),
 (12, 'A305', 'A305_1.jpg', 'A305_2.jpg', 'A305_3.jpg', 'A305_4.jpg'),
 
-(13, 'D101', 'D101_1.jpg', 'D101_2.jpg', 'D101_3.jpg', 'D101_4.jpg'),
-(14, 'D102', 'D102_1.jpg', 'D102_2.jpg', 'D102_3.jpg', 'D102_4.jpg'),
-(15, 'D103', 'D103_1.jpg', 'D103_2.jpg', 'D103_3.jpg', 'D103_4.jpg'),
-(16, 'D104', 'D104_1.jpg', 'D104_2.jpg', 'D104_3.jpg', 'D104_4.jpg'),
-(17, 'D105', 'D105_1.jpg', 'D105_2.jpg', 'D105_3.jpg', 'D105_4.jpg'),
-(18, 'D106', 'D106_1.jpg', 'D106_2.jpg', 'D106_3.jpg', 'D106_4.jpg'),
-(19, 'D107', 'D107_1.jpg', 'D107_2.jpg', 'D107_3.jpg', 'D107_4.jpg'),
+(13, 'D101', 'D101_1.png', 'D101_2.jpg', 'D101_3.jpg', NULL),
+(14, 'D102', 'D102_1.webp', 'D102_2.jpg', 'D102_3.jpg', NULL),
+(15, 'D103', 'D103_1.webp', 'D103_2.jpg', 'D103_3.jpg', 'D103_4.jpg'),
+(16, 'D104', 'D104_1.png', 'D104_2.jpg', 'D104_3.jpg', 'D104_4.jpg'),
+(17, 'D105', 'D105_1.png', 'D105_2.webp', 'D105_3.webp', NULL),
+(18, 'D106', 'D106_1.avif', 'D106_2.webp', 'D106_3.avif', 'D106_4.webp'),
+(19, 'D107', 'D107_1.webp', 'D107_2.jpg', 'D107_3.jpg', NULL),
 
-(20, 'D201', 'D201_1.jpg', 'D201_2.jpg', 'D201_3.jpg', 'D201_4.jpg'),
+(20, 'D201', 'D201_1.jpg', 'D201_2.jpg', 'D201_3.jpeg', 'D201_4.jpg'),
 (21, 'D202', 'D202_1.jpg', 'D202_2.jpg', 'D202_3.jpg', 'D202_4.jpg'),
-(22, 'D203', 'D203_1.jpg', 'D203_2.jpg', 'D203_3.jpg', 'D203_4.jpg'),
-(23, 'D204', 'D204_1.jpg', 'D204_2.jpg', 'D204_3.jpg', 'D204_4.jpg'),
-(24, 'D205', 'D205_1.jpg', 'D205_2.jpg', 'D205_3.jpg', 'D205_4.jpg'),
+(22, 'D203', 'D203_1.webp', 'D203_2.webp', 'D203_3.webp', NULL),
+(23, 'D204', 'D204_1.jpg', 'D204_2.webp', 'D204_3.jpeg', 'D204_4.webp'),
+(24, 'D205', 'D205_1.jpeg', 'D205_2.webp', 'D205_3.jpg', NULL),
 
-(25, 'F101', 'F101_1.jpg', 'F101_2.jpg', 'F101_3.jpg', 'F101_4.jpg'),
-(26, 'F102', 'F102_1.jpg', 'F102_2.jpg', 'F102_3.jpg', 'F102_4.jpg'),
-(27, 'F103', 'F103_1.jpg', 'F103_2.jpg', 'F103_3.jpg', 'F103_4.jpg'),
+(25, 'F101', 'F101_1.png', 'F101_2.jpg', NULL, NULL),
+(26, 'F102', 'F102_1.jpg', 'F102_2.webp', NULL, NULL),
+(27, 'F103', 'F103_1.webp', 'F103_2.avif', 'F103_3.webp', NULL),
 
-(28, 'F201', 'F201_1.jpg', 'F201_2.jpg', 'F201_3.jpg', 'F201_4.jpg'),
-(29, 'F202', 'F202_1.jpg', 'F202_2.jpg', 'F202_3.jpg', 'F202_4.jpg'),
+(28, 'F201', 'F201_1.jpg', 'F201_2.jpg', NULL, NULL),
+(29, 'F202', 'F202_1.jpg', 'F202_2.jpg', NULL, NULL),
 
-(30, 'F301', 'F301_1.jpg', 'F301_2.jpg', 'F301_3.jpg', 'F301_4.jpg'),
-(31, 'F302', 'F302_1.jpg', 'F302_2.jpg', 'F302_3.jpg', 'F302_4.jpg'),
-(32, 'F303', 'F303_1.jpg', 'F303_2.jpg', 'F303_3.jpg', 'F303_4.jpg'),
-(33, 'F304', 'F304_1.jpg', 'F304_2.jpg', 'F304_3.jpg', 'F304_4.jpg'),
-(34, 'F305', 'F305_1.jpg', 'F305_2.jpg', 'F305_3.jpg', 'F305_4.jpg'),
+(30, 'F301', 'F301_1.webp', 'F301_2.jpg', 'F301_3.webp', NULL),
+(31, 'F302', 'F302_1.webp', 'F302_2.jpg', 'F302_3.webp', NULL),
+(32, 'F303', 'F303_1.webp', 'F303_2.webp', 'F303_3.jpg', NULL),
+(33, 'F304', 'F304_1.webp', 'F304_2.jpg', 'F304_3.webp', NULL),
+(34, 'F305', 'F305_1.avif', 'F305_2.jpg', 'F305_3.webp', NULL),
 
-(35, 'PR101', 'PR101_1.jpg', 'PR101_2.jpg', 'PR101_3.jpg', 'PR101_4.jpg'),
-(36, 'PR102', 'PR102_1.jpg', 'PR102_2.jpg', 'PR102_3.jpg', 'PR102_4.jpg'),
-(37, 'PR103', 'PR103_1.jpg', 'PR103_2.jpg', 'PR103_3.jpg', 'PR103_4.jpg'),
-(38, 'PR104', 'PR104_1.jpg', 'PR104_2.jpg', 'PR104_3.jpg', 'PR104_4.jpg'),
-(39, 'PR105', 'PR105_1.jpg', 'PR105_2.jpg', 'PR105_3.jpg', 'PR105_4.jpg'),
-(40, 'PR106', 'PR106_1.jpg', 'PR106_2.jpg', 'PR106_3.jpg', 'PR106_4.jpg'),
+(35, 'PR101', 'PR101_1.jpg', 'PR101_2.jpg', 'PR101_3.jpg', NULL),
+(36, 'PR102', 'PR102_1.jpeg', 'PR102_2.jpeg', 'PR102_3.jpeg', NULL),
+(37, 'PR103', 'PR103_1.jpeg', 'PR103_2.jpeg', 'PR103_3.jpeg', NULL),
+(38, 'PR104', 'PR104_1.jpeg', 'PR104_2.jpeg', 'PR104_3.jpeg', NULL),
+(39, 'PR105', 'PR105_1.jpeg', 'PR105_2.jpeg', 'PR105_3.jpeg', NULL),
+(40, 'PR106', 'PR106_1.jpg', 'PR106_2.jpg', 'PR106_3.jpg', NULL),
 
-(41, 'PR201', 'PR201_1.jpg', 'PR201_2.jpg', 'PR201_3.jpg', 'PR201_4.jpg'),
-(42, 'PR202', 'PR202_1.jpg', 'PR202_2.jpg', 'PR202_3.jpg', 'PR202_4.jpg'),
-(43, 'PR203', 'PR203_1.jpg', 'PR203_2.jpg', 'PR203_3.jpg', 'PR203_4.jpg'),
+(41, 'PR201', 'PR201_1.jpeg', 'PR201_2.jpeg', 'PR201_3.jpeg', NULL),
+(42, 'PR202', 'PR202_1.jpg', 'PR202_2.jpg', 'PR202_3.jpg', NULL),
+(43, 'PR203', 'PR203_1.jpg', 'PR203_2.jpg', 'PR203_3.jpg', NULL),
 
-(44, 'PR301', 'PR301_1.jpg', 'PR301_2.jpg', 'PR301_3.jpg', 'PR301_4.jpg'),
-(45, 'PR302', 'PR302_1.jpg', 'PR302_2.jpg', 'PR302_3.jpg', 'PR302_4.jpg'),
-(46, 'PR303', 'PR303_1.jpg', 'PR303_2.jpg', 'PR303_3.jpg', 'PR303_4.jpg'),
+(44, 'PR301', 'PR301_1.jpg', 'PR301_2.jpg', 'PR301_3.jpg', NULL),
+(45, 'PR302', 'PR302_1.jpg', 'PR302_2.jpg', 'PR302_3.jpg', NULL),
+(46, 'PR303', 'PR303_1.jpg', 'PR303_2.jpg', 'PR303_3.jpg', NULL),
 
-(47, 'PR401', 'PR401_1.jpg', 'PR401_2.jpg', 'PR401_3.jpg', 'PR401_4.jpg'),
-(48, 'PR402', 'PR402_1.jpg', 'PR402_2.jpg', 'PR402_3.jpg', 'PR402_4.jpg'),
-(49, 'PR403', 'PR403_1.jpg', 'PR403_2.jpg', 'PR403_3.jpg', 'PR403_4.jpg'),
-(50, 'PR404', 'PR404_1.jpg', 'PR404_2.jpg', 'PR404_3.jpg', 'PR404_4.jpg'),
-(51, 'PR405', 'PR405_1.jpg', 'PR405_2.jpg', 'PR405_3.jpg', 'PR405_4.jpg'),
-(52, 'PR406', 'PR406_1.jpg', 'PR406_2.jpg', 'PR406_3.jpg', 'PR406_4.jpg'),
+(47, 'PR401', 'PR401_1.jpeg', 'PR401_2.jpg', 'PR401_3.jpg', NULL),
+(48, 'PR402', 'PR402_1.jpg', 'PR402_2.jpg', 'PR402_3.jpg', NULL),
+(49, 'PR403', 'PR403_1.jpg', 'PR403_2.jpg', 'PR403_3.jpg', NULL),
+(50, 'PR404', 'PR404_1.jpg', 'PR404_2.jpg', 'PR404_3.jpg', NULL),
+(51, 'PR405', 'PR405_1.jpg', 'PR405_2.jpg', 'PR405_3.jpg', NULL),
+(52, 'PR406', 'PR406_1.jpg', 'PR406_2.jpg', 'PR406_3.jpg', NULL),
 
-(53, 'S101', 'S101_1.jpg', 'S101_2.jpg', 'S101_3.jpg', 'S101_4.jpg'),
-(54, 'S102', 'S102_1.jpg', 'S102_2.jpg', 'S102_3.jpg', 'S102_4.jpg'),
-(55, 'S103', 'S103_1.jpg', 'S103_2.jpg', 'S103_3.jpg', 'S103_4.jpg'),
-(56, 'S104', 'S104_1.jpg', 'S104_2.jpg', 'S104_3.jpg', 'S104_4.jpg'),
-(57, 'S105', 'S105_1.jpg', 'S105_2.jpg', 'S105_3.jpg', 'S105_4.jpg'),
-(58, 'S106', 'S106_1.jpg', 'S106_2.jpg', 'S106_3.jpg', 'S106_4.jpg'),
-(59, 'S107', 'S107_1.jpg', 'S107_2.jpg', 'S107_3.jpg', 'S107_4.jpg'),
-(60, 'S108', 'S108_1.jpg', 'S108_2.jpg', 'S108_3.jpg', 'S108_4.jpg'),
+(53, 'S101', 'S101_1.jpg', 'S101_2.jpg', 'S101_3.jpg', NULL),
+(54, 'S102', 'S102_1.jpg', 'S102_2.jpg', 'S102_3.jpg', NULL),
+(55, 'S103', 'S103_1.jpg', 'S103_2.jpg', 'S103_3.jpg', NULL),
+(56, 'S104', 'S104_1.jpg', 'S104_2.jpg', 'S104_3.jpg', NULL),
+(57, 'S105', 'S105_1.jpg', 'S105_2.jpg', 'S105_3.jpg', NULL),
+(58, 'S106', 'S106_1.jpg', 'S106_2.jpg', 'S106_3.jpg', NULL),
+(59, 'S107', 'S107_1.jpg', 'S107_2.jpg', 'S107_3.jpg', NULL),
+(60, 'S108', 'S108_1.jpg', 'S108_2.jpg', 'S108_3.jpg', NULL),
 
-(61, 'S201', 'S201_1.jpg', 'S201_2.jpg', 'S201_3.jpg', 'S201_4.jpg'),
-(62, 'S202', 'S202_1.jpg', 'S202_2.jpg', 'S202_3.jpg', 'S202_4.jpg'),
-(63, 'S203', 'S203_1.jpg', 'S203_2.jpg', 'S203_3.jpg', 'S203_4.jpg'),
-(64, 'S204', 'S204_1.jpg', 'S204_2.jpg', 'S204_3.jpg', 'S204_4.jpg'),
-(65, 'S205', 'S205_1.jpg', 'S205_2.jpg', 'S205_3.jpg', 'S205_4.jpg'),
+(61, 'S201', 'S201_1.jpg', 'S201_2.jpg', 'S201_3.jpg', NULL),
+(62, 'S202', 'S202_1.jpg', 'S202_2.jpg', 'S202_3.jpg', NULL),
+(63, 'S203', 'S203_1.jpg', 'S203_2.jpg', 'S203_3.jpg', NULL),
+(64, 'S204', 'S204_1.jpg', 'S204_2.jpg', 'S204_3.jpg', NULL),
+(65, 'S205', 'S205_1.jpg', 'S205_2.jpg', 'S205_3.jpg', NULL),
 
-(66, 'AC101', 'AC101_1.jpg', 'AC101_2.jpg', 'AC101_3.jpg', 'AC101_4.jpg'),
-(67, 'AC102', 'AC102_1.jpg', 'AC102_2.jpg', 'AC102_3.jpg', 'AC102_4.jpg'),
-(68, 'AC103', 'AC103_1.jpg', 'AC103_2.jpg', 'AC103_3.jpg', 'AC103_4.jpg'),
+(66, 'AC101', 'AC101_1.jpg', 'AC101_2.jpg', NULL, NULL),
+(67, 'AC102', 'AC102_1.jpg', 'AC102_2.jpg', NULL, NULL),
+(68, 'AC103', 'AC103_1.jpg', 'AC103_2.jpg', NULL, NULL),
 
-(69, 'AC201', 'AC201_1.jpg', 'AC201_2.jpg', 'AC201_3.jpg', 'AC201_4.jpg'),
-(70, 'AC202', 'AC202_1.jpg', 'AC202_2.jpg', 'AC202_3.jpg', 'AC202_4.jpg'),
-(71, 'AC203', 'AC203_1.jpg', 'AC203_2.jpg', 'AC203_3.jpg', 'AC203_4.jpg'),
+(69, 'AC201', 'AC201_1.jpg', 'AC201_2.jpg', NULL, NULL),
+(70, 'AC202', 'AC202_1.jpg', 'AC202_2.jpg', NULL, NULL),
+(71, 'AC203', 'AC203_1.jpg', 'AC203_2.jpg', NULL, NULL),
 
-(72, 'AC301', 'AC301_1.jpg', 'AC301_2.jpg', 'AC301_3.jpg', 'AC301_4.jpg'),
-(73, 'AC302', 'AC302_1.jpg', 'AC302_2.jpg', 'AC302_3.jpg', 'AC302_4.jpg'),
-(74, 'AC303', 'AC303_1.jpg', 'AC303_2.jpg', 'AC303_3.jpg', 'AC303_4.jpg'),
+(72, 'AC301', 'AC301_1.jpg', 'AC301_2.jpg', NULL, NULL),
+(73, 'AC302', 'AC302_1.jpg', 'AC302_2.jpg', NULL, NULL),
+(74, 'AC303', 'AC303_1.jpg', 'AC303_2.jpg', NULL, NULL), -- _2
 
-(75, 'AC401', 'AC401_1.jpg', 'AC401_2.jpg', 'AC401_3.jpg', 'AC401_4.jpg'),
-(76, 'AC402', 'AC402_1.jpg', 'AC402_2.jpg', 'AC402_3.jpg', 'AC402_4.jpg'),
-(77, 'AC403', 'AC403_1.jpg', 'AC403_2.jpg', 'AC403_3.jpg', 'AC403_4.jpg'),
+(75, 'AC401', 'AC401_1.jpg', 'AC401_2.jpg', NULL, NULL), -- _2
+(76, 'AC402', 'AC402_1.jpg', 'AC402_2.jpg', NULL, NULL),
+(77, 'AC403', 'AC403_1.jpg', 'AC403_2.jpg', NULL, NULL), -- _2
 
-(78, 'AC501', 'AC501_1.jpg', 'AC501_2.jpg', 'AC501_3.jpg', 'AC501_4.jpg'),
-(79, 'AC502', 'AC502_1.jpg', 'AC502_2.jpg', 'AC502_3.jpg', 'AC502_4.jpg'),
-(80, 'AC503', 'AC503_1.jpg', 'AC503_2.jpg', 'AC503_3.jpg', 'AC503_4.jpg'),
+(78, 'AC501', 'AC501_1.jpg', 'AC501_2.jpg', NULL, NULL),
+(79, 'AC502', 'AC502_1.jpg', 'AC502_2.jpg', NULL, NULL),
+(80, 'AC503', 'AC503_1.jpg', 'AC503_2.jpg', NULL, NULL), -- _2
 
-(81, 'AC601', 'AC601_1.jpg', 'AC601_2.jpg', 'AC601_3.jpg', 'AC601_4.jpg'),
-(82, 'AC602', 'AC602_1.jpg', 'AC602_2.jpg', 'AC602_3.jpg', 'AC602_4.jpg'),
-(83, 'AC603', 'AC603_1.jpg', 'AC603_2.jpg', 'AC603_3.jpg', 'AC603_4.jpg'),
-(84, 'AC604', 'AC604_1.jpg', 'AC604_2.jpg', 'AC604_3.jpg', 'AC604_4.jpg'),
+(81, 'AC601', 'AC601_1.jpg', 'AC601_2.jpg', NULL, NULL), -- _2
+(82, 'AC602', 'AC602_1.jpg', 'AC602_2.jpg', NULL, NULL), -- _2
+(83, 'AC603', 'AC603_1.jpg', 'AC603_2.jpg', NULL, NULL), -- _2
+(84, 'AC604', 'AC604_1.jpg', 'AC604_2.jpg', NULL, NULL), -- _2
 
-(85, 'AC701', 'AC701_1.jpg', 'AC701_2.jpg', 'AC701_3.jpg', 'AC701_4.jpg'),
-(86, 'AC702', 'AC702_1.jpg', 'AC702_2.jpg', 'AC702_3.jpg', 'AC702_4.jpg'),
-(87, 'AC703', 'AC703_1.jpg', 'AC703_2.jpg', 'AC703_3.jpg', 'AC703_4.jpg'),
+(85, 'AC701', 'AC701_1.jpg', 'AC701_2.jpg', NULL, NULL),
+(86, 'AC702', 'AC702_1.jpg', 'AC702_2.jpg', NULL, NULL),
+(87, 'AC703', 'AC703_1.jpg', 'AC703_2.jpg', NULL, NULL),
 
-(88, 'AC801', 'AC801_1.jpg', 'AC801_2.jpg', 'AC801_3.jpg', 'AC801_4.jpg'),
-(89, 'AC802', 'AC802_1.jpg', 'AC802_2.jpg', 'AC802_3.jpg', 'AC802_4.jpg'),
-(90, 'AC803', 'AC803_1.jpg', 'AC803_2.jpg', 'AC803_3.jpg', 'AC803_4.jpg'),
+(88, 'AC801', 'AC801_1.jpg', 'AC801_2.jpg', NULL, NULL), -- _2
+(89, 'AC802', 'AC802_1.jpg', 'AC802_2.jpg', NULL, NULL), -- _2
+(90, 'AC803', 'AC803_1.jpg', 'AC803_2.jpg', NULL, NULL), -- _2
 
-(91, 'AC901', 'AC901_1.jpg', 'AC901_2.jpg', 'AC901_3.jpg', 'AC901_4.jpg'),
-(92, 'AC902', 'AC902_1.jpg', 'AC902_2.jpg', 'AC902_3.jpg', 'AC902_4.jpg'),
-(93, 'AC903', 'AC903_1.jpg', 'AC903_2.jpg', 'AC903_3.jpg', 'AC903_4.jpg'),
+(91, 'AC901', 'AC901_1.jpg', 'AC901_2.jpg', NULL, NULL),
+(92, 'AC902', 'AC902_1.jpg', 'AC902_2.jpg', NULL, NULL),
+(93, 'AC903', 'AC903_1.jpg', 'AC903_2.jpg', NULL, NULL),
 
-(94, 'AC1001', 'AC1001_1.jpg', 'AC1001_2.jpg', 'AC1001_3.jpg', 'AC1001_4.jpg'),
-(95, 'AC1002', 'AC1002_1.jpg', 'AC1002_2.jpg', 'AC1002_3.jpg', 'AC1002_4.jpg'),
+(94, 'AC1001', 'AC1001_1.jpg', 'AC1001_2.jpg', NULL, NULL),
+(95, 'AC1002', 'AC1002_1.jpg', 'AC1002_2.jpg', NULL, NULL),
 
-(96, 'AC1101', 'AC1101_1.jpg', 'AC1101_2.jpg', 'AC1101_3.jpg', 'AC1101_4.jpg'),
-(97, 'AC1102', 'AC1102_1.jpg', 'AC1102_2.jpg', 'AC1102_3.jpg', 'AC1102_4.jpg'),
-(98, 'AC1103', 'AC1103_1.jpg', 'AC1103_2.jpg', 'AC1103_3.jpg', 'AC1103_4.jpg'),
+(96, 'AC1101', 'AC1101_1.jpg', 'AC1101_2.jpg', NULL, NULL), -- _2
+(97, 'AC1102', 'AC1102_1.jpg', 'AC1102_2.jpg', NULL, NULL), -- _2
+(98, 'AC1103', 'AC1103_1.jpg', 'AC1103_2.jpg', NULL, NULL), -- _2
 
-(99, 'AC1201', 'AC1201_1.jpg', 'AC1201_2.jpg', 'AC1201_3.jpg', 'AC1201_4.jpg'),
-(100, 'AC1202', 'AC1202_1.jpg', 'AC1202_2.jpg', 'AC1202_3.jpg', 'AC1202_4.jpg'),
-(101, 'AC1203', 'AC1203_1.jpg', 'AC1203_2.jpg', 'AC1203_3.jpg', 'AC1203_4.jpg');
+(99, 'AC1201', 'AC1201_1.jpg', 'AC1201_2.jpg', NULL, NULL),
+(100, 'AC1202', 'AC1202_1.jpg', 'AC1202_2.jpg', NULL, NULL),
+(101, 'AC1203', 'AC1203_1.jpg', 'AC1203_2.jpg', NULL, NULL);
 
 
 
