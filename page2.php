@@ -105,6 +105,22 @@
     </style>
 </head>
 
+    <!-- /** array for products */  -->
+    <?php
+            $products = [
+                [
+                    'name' => 'EOS R8 (RF24-50mm f/4.5-6.3 IS STM)',
+                    'image' => 'eos_r8_24-50mm.jpg',
+                    'description' => [
+                        'Approx. 24.2MP full-frame CMOS sensor & approx. 461g',
+                        '4K 60p (6K oversampled) with Canon Log 3 & FHD 180p',
+                        'Up to 40 fps & EOS iTR AF X'
+                    ],
+                    'price' => '₱112,998.00'
+                ]
+            ];
+            ?>
+
 <body>
     <header>
     </header>
@@ -125,6 +141,21 @@
             echo "<a href='$link'>$name</a>";
         }
         ?>
+    </div>
+
+    <div class="container">
+        <?php foreach ($products as $product): ?>
+            <div class="card">
+                <img src="images/<?= $product['image']; ?>" alt="<?= $product['name']; ?>">
+                <h3><?= $product['name']; ?></h3>
+                <ul>
+                    <?php foreach ($product['description'] as $desc): ?>
+                        <li><?= $desc; ?></li>
+                    <?php endforeach; ?>
+                </ul>
+                <p class="price">RRP <?= $product['price']; ?></p>
+            </div>
+        <?php endforeach; ?>
     </div>
 
     <footer>
