@@ -1,38 +1,36 @@
 <?php
-// Database credentials
-$host = "localhost";
-$username = "root";
-$password = "";
-$database = "ABC_DB";
+    // Database credentials
+    $host = "localhost";
+    $username = "root";
+    $password = "";
+    $database = "ABC_DB";
 
-// Create connection
-$conn = new mysqli($host, $username, $password, $database);
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
+    // Create connection
+    $conn = new mysqli($host, $username, $password, $database);
+    if ($conn->connect_error) {
+        die("Connection failed: " . $conn->connect_error);
+    }
 
-// Query to get products and their images for Category_ID = 1
-$category_id = 1;
-$sql = "
-SELECT p.Product_ID, p.Product_name, p.Price,
-       i.Img_1, i.Img_2, i.Img_3, i.Img_4
-FROM ProductTable p
-LEFT JOIN ImageTable i ON p.Product_ID = i.Product_ID
-WHERE p.Category_ID = ?
-";
+    // Query to get products and their images for Category_ID = 1
+    $category_id = 1;
+    $sql = "SELECT p.Product_ID, p.Product_name, p.Price, i.Img_1, i.Img_2, i.Img_3, i.Img_4
+            FROM ProductTable p
+            LEFT JOIN ImageTable i ON p.Product_ID = i.Product_ID
+            WHERE p.Category_ID = ?
+            ";
 
-$stmt = $conn->prepare($sql);
-$stmt->bind_param("i", $category_id);
-$stmt->execute();
-$result = $stmt->get_result();
-$products = [];
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $category_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $products = [];
 
-while ($row = $result->fetch_assoc()) {
-    $products[] = $row;
-}
+    while ($row = $result->fetch_assoc()) {
+        $products[] = $row;
+    }
 
-$stmt->close();
-$conn->close();
+    $stmt->close();
+    $conn->close();
 ?>
 
 <!DOCTYPE html>
