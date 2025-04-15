@@ -414,12 +414,3 @@ CREATE TABLE DescriptionTable (
     Stock INT NOT NULL,
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );
-
-INSERT INTO DescriptionTable VALUES
-
-(1, 'A101', 
-'
-
-
-
-
