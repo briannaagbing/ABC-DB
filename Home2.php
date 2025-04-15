@@ -58,49 +58,70 @@
             margin-left: 210px;
             padding: 20px;
         }
-
-        .divbutton{
-            position: absolute; 
-            top: 120px; 
-            right: 20px; 
-            padding: 10px; 
-            border: 1px solid #ccc; 
-            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2); 
-            border-radius: 5px; 
-            background-color: #f9f9f9;
-            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-
-        }
-
-        .button1{
-            margin: 5px; 
-            padding: 10px 15px; 
-            font-size: 16px; 
-            cursor: pointer; 
-            background-color: #4CAF50; 
-            color: white; 
-            border: none; 
-            border-radius: 3px;
-            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-
-        }
-        .button2{
-            margin: 5px; 
-            padding: 10px 15px; 
-            font-size: 16px; 
-            cursor: pointer; 
-            background-color: #008CBA; 
-            color: white; 
-            border: none; 
-            border-radius: 3px;
-            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-
-        }
         .logo{
             width: 150px; 
             margin: 0 auto; 
             display: block; 
         }
+
+        .checkoutBox {
+            position: absolute;
+            top: 50px;
+            left: 50px;
+
+            width: 500px;
+            height: 400px;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 15px 15px 15px rgba(0, 0, 0, 0.2);
+            border: 3px solid black;
+            background-color: #f9f9f9;
+            border-radius: 15px;
+        }
+
+        h2 {
+            font-size: 2em;
+            color: black;
+            text-align: center;
+            margin: 24px 0;
+        }
+
+        .button1 {
+            background-color: #5f6c5a;
+            color: white;
+            border: none;
+            padding: 10px 10px;
+            text-align: center;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+        }
+        .button1:hover {
+            background-color: #4CAF50;
+            color: white;
+            transform: scale(1.05);
+            transition: transform 0.2s;
+        }
+
+        .button2 {
+            background-color: darkslategray;
+            color: white;
+            border: none;
+            padding: 10px 10px;
+            text-align: center;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+        }
+        .button2:hover {
+            background-color: black;
+            color: white;
+            transform: scale(1.05);
+            transition: transform 0.2s;
+        }
+
     </style>
 </head>
 <body>
@@ -128,12 +149,17 @@
     <div class="main">
         <h1>Welcome</h1>
         <p>Select a category from the side navigation.</p>
-        
-        <div class="divbutton">
-            <p><center>Want to checkout?</center></p>
-            <button class="button1" >Sign Up</button>
-            <button class="button2">Sign In</button>
+
+        <div class="checkoutBox">
+            <div class="checkoutButton">
+                <form action="">
+                    <h2>Want to Shop?</h2>
+                    <center><button class="button1" >Sign Up</button>
+                    <button class="button2">Sign In</button></center>
+                </form>
+            </div>
         </div>
+
     </div>
 
     <footer>

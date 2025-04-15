@@ -39,7 +39,11 @@
     <meta charset="UTF-8">
     <title>ABC|DB - Action Camera </title>
     <style>
-        body { font-family: sans-serif; margin: 0; padding: 0; }
+        body { 
+            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            margin: 0; 
+            padding: 0; 
+        }
         header, footer {
             background-color: #5f6c5a;
             color: white;
