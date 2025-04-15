@@ -32,6 +32,7 @@
         margin: 0 3rem;
         text-decoration: none;
         color: #333;
+        font-size: 1.3rem;
     }
     nav a:hover {
         color: white;
@@ -59,19 +60,9 @@
       margin-bottom: 1rem;
     }
     .section p {
-      margin-bottom: 1rem;
-      line-height: 1.6;
-    }
-    .features, .colors {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 2rem;
-      justify-content: center;
-      align-items: center;
-    }
-    .features img, .colors img {
-      max-width: 600px;
-      width: 100%;
+        font-size: 1.3rem;
+        margin-bottom: 0rem;
+        line-height: 1.6;
     }
     button {
       background: black;
@@ -80,12 +71,6 @@
       border: none;
       cursor: pointer;
       font-size: 1rem;
-      margin-top: 1rem;
-    }
-    .footer-links {
-      display: flex;
-      justify-content: center;
-      gap: 1rem;
       margin-top: 1rem;
     }
     .headerTitle{
@@ -156,6 +141,17 @@
             transform: scale(1.05);
             transition: transform 0.2s;
         }
+
+        footer {
+            background-color: #5f6c5a;
+            color: white;
+            text-align: center;
+            padding: 3cappx 0;
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+        }
+
   </style>
 </head>
 
@@ -168,15 +164,15 @@
     </div>
     <nav>
       <a href="#">ABC | DB</a>
-      <a href="#">Action</a>
-      <a href="#">Digital</a>
-      <a href="#">Film</a>
-      <a href="#">Professional</a>
-      <a href="#">Studio</a>
-      <a href="#">Accessories</a>
+      <a href="page1.php">Action</a>
+      <a href="page2.php">Digital</a>
+      <a href="page3.php">Film</a>
+      <a href="page4.php">Professional</a>
+      <a href="page5.php">Studio</a>
+      <a href="page6.php">Accessories</a>
     </nav>
   </header>
-    
+  
   <div class="homePage">
     <img src="pics/homePage.jpg" alt="homePage" class="homePage"><br>
     <div class="initialPic">
@@ -194,110 +190,6 @@
         <br>
         Explore our collection of top-tier gear and let your creativity shine through every shot.</p>
     </div>
-    
-  <section class="section">
-    <h2>Action Camera</h2>
-    <p>
-    Compact, rugged, and built for adventure, action cameras capture every twist and turn with high frame rates and robust waterproof designs, perfect for sports and outdoor activities.
-    </p>
-    <div class="features">
-        <a href="page1.php">
-            <img src="pics/A102_1.jpg" alt="A102_1">
-        </a>
-
-      <div>
-        <p><strong>0.35 mm</strong> Ultra dünn</p>
-        <p><strong>5 g</strong> Ultra leicht</p>
-        <p><strong>360°</strong> Rundumschutz</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>Digital Camera</h2>
-    <p>
-    Compact, rugged, and built for adventure, action cameras capture every twist and turn with high frame rates and robust waterproof designs, perfect for sports and outdoor activities.
-    </p>
-    <div class="features">
-        <a href="page1.php">
-            <img src="pics/D101_1.png" alt="D101_1">
-        </a>
-
-      <div>
-        <p><strong>0.35 mm</strong> Ultra dünn</p>
-        <p><strong>5 g</strong> Ultra leicht</p>
-        <p><strong>360°</strong> Rundumschutz</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>Film Camera</h2>
-    <p>
-    Compact, rugged, and built for adventure, action cameras capture every twist and turn with high frame rates and robust waterproof designs, perfect for sports and outdoor activities.
-    </p>
-    <div class="features">
-        <a href="page1.php">
-            <img src="pics/A102_1.jpg" alt="A101_1">
-        </a>
-
-      <div>
-        <p><strong>0.35 mm</strong> Ultra dünn</p>
-        <p><strong>5 g</strong> Ultra leicht</p>
-        <p><strong>360°</strong> Rundumschutz</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>Professional Camera</h2>
-    <p>
-    Compact, rugged, and built for adventure, action cameras capture every twist and turn with high frame rates and robust waterproof designs, perfect for sports and outdoor activities.
-    </p>
-    <div class="features">
-        <a href="page1.php">
-            <img src="pics/A102_1.jpg" alt="A101_1">
-        </a>
-
-      <div>
-        <p><strong>0.35 mm</strong> Ultra dünn</p>
-        <p><strong>5 g</strong> Ultra leicht</p>
-        <p><strong>360°</strong> Rundumschutz</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>Studio and Broadcast</h2>
-    <p>
-    Compact, rugged, and built for adventure, action cameras capture every twist and turn with high frame rates and robust waterproof designs, perfect for sports and outdoor activities.
-    </p>
-    <div class="features">
-        <a href="page1.php">
-            <img src="pics/A102_1.jpg" alt="A101_1">
-        </a>
-
-      <div>
-        <p><strong>0.35 mm</strong> Ultra dünn</p>
-        <p><strong>5 g</strong> Ultra leicht</p>
-        <p><strong>360°</strong> Rundumschutz</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <h2>DESIGN TRIFFT FUNKTION.</h2>
-    <ul>
-      <li>Beeindruckende Kratzresistenz</li>
-      <li>360° Kompatibilität</li>
-      <li>Hergestellt aus exklusiven Materialien</li>
-      <li>Spezielle, griffige matte Oberfläche</li>
-      <li>Material: PP (Polypropylen)</li>
-      <li>Ultra dünn: 0.35 mm</li>
-      <li>Ultra leicht: 4 g - 6 g</li>
-    </ul>
-    <button>Jetzt shoppen</button>
-  </section>
 
   <div class="checkoutBox">
             <div class="checkoutButton">
@@ -308,18 +200,10 @@
                 </form>
             </div>
         </div>
+        
+    <footer>
+        <p>&copy; 2025 ABC|DB. All rights reserved.</p>
+    </footer>
 
-  <footer>
-    <div class="footer-links">
-      <a href="#">Impressum</a>
-      <a href="#">Datenschutz</a>
-      <a href="#">AGB</a>
-    </div>
-    <div>
-      <a href="#"><img src="facebook-icon.png" alt="Facebook"></a>
-      <a href="#"><img src="instagram-icon.png" alt="Instagram"></a>
-    </div>
-    <p>STYLEOBJECT</p>
-  </footer>
 </body>
 </html>

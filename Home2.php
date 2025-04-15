@@ -166,7 +166,7 @@
     </div>
 
     <footer>
-        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
+        <p>&copy; 2025 ABC|DB. All rights reserved.</p>
     </footer>
 </body>
 </html>
