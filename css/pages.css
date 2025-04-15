@@ -107,6 +107,22 @@ body { font-family: sans-serif; margin: 0; padding: 0; }
             .card { width: 100%; }
         }
 
-        
-
-        
+        .accButton {
+            display: inline-block;
+            padding: 0px 10px;
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+            gap: 20px; 
+        }
+    
+        .cartButton {
+            display: inline-block;
+            padding: 0px 10px;
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+            gap: 20px;
+        }

@@ -38,7 +38,9 @@
 <head>
     <meta charset="UTF-8">
     <title>ABC|DB - Action Camera </title>
+    <link rel="stylesheet" href="css/pages.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
         body { 
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
@@ -151,8 +153,10 @@
 
 <body>
 <header>
-    <a href="index.php" class="button1">Cart</a>
-    <a href="cart.php" class="button2">Account</a>
+    <i class="bi bi-cart"></i>
+    <a href="index.php" class="cartButton">Cart</a>
+    <i class="bi bi-person-fill"></i>
+    <a href="cart.php" class="accButton">Account</a>
 </header>
 
 <div class="sidenav">

@@ -122,10 +122,12 @@
 
     </style>
 </head>
+
 <body>
 <header>
 </header>
-    <div class="sidenav">
+
+<div class="sidenav">
         <a href="Home2.php">
             <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
         </a>
@@ -145,8 +147,12 @@
         ?>
     </div>
     <div class="main">
-        <h1>Welcome</h1>
-        <p>Select a category from the side navigation.</p>
+        <h1>📸 Welcome to ABC-DB! </h1>
+        <p>Your one-stop shop for all things photography!
+        <br>
+        From cutting-edge cameras to essential accessories like batteries, tripods, and lenses — we’ve got everything you need to capture life’s best moments.
+        <br>
+        Explore our collection of top-tier gear and let your creativity shine through every shot.</p>
 
         <div class="checkoutBox">
             <div class="checkoutButton">
@@ -157,7 +163,6 @@
                 </form>
             </div>
         </div>
-
     </div>
 
     <footer>
