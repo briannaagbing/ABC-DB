@@ -39,6 +39,7 @@
     <meta charset="UTF-8">
     <title>ABC|DB - Professional Camera</title>
     <link rel="stylesheet" href="css/pages.css">
+    <link rel="icon" type="image/png" href="pics/whitelogo.png">
 </head>
 
 <body>

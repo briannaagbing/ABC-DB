@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ABC|DB - Home</title>
+    <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <style>
         body {
             margin: 0;
@@ -65,20 +66,17 @@
         }
 
         .checkoutBox {
-            position: absolute;
-            top: 50px;
-            left: 50px;
-
-            width: 500px;
-            height: 400px;
-            padding: 10px;
+            position: relative;
             display: flex;
             justify-content: center;
             align-items: center;
             box-shadow: 15px 15px 15px rgba(0, 0, 0, 0.2);
-            border: 3px solid black;
             background-color: #f9f9f9;
             border-radius: 15px;
+            width: 550px;
+            height: 510px;
+            border: 3px solid black;
+            display: flex;
         }
 
         h2 {
