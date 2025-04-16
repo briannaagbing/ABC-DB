@@ -1,34 +1,193 @@
+<?php
+$host = "localhost";
+$user = "root";
+$password = "";
+$database = "ABC_DB";
+
+$conn = new mysqli($host, $user, $password, $database);
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+// Check if the form is submitted
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    // Get and sanitize inputs
+    $first = $_POST['first_name'];
+    $last = $_POST['last_name'];
+    $email = $_POST['email'];
+    $username = $_POST['username'];
+    $raw_password = $_POST['password'];
+    $contact = $_POST['contact_number'];
+    $dob = $_POST['dob'];
+
+    $street = $_POST['street'];
+    $barangay = $_POST['barangay'];
+    $city = $_POST['city'];
+    $province = $_POST['province'];
+    $zipcode = $_POST['zipcode'];
+
+    // Check if user already exists
+    $check_sql = "SELECT * FROM UserTable WHERE Email = ? OR Username = ?";
+    $stmt = $conn->prepare($check_sql);
+    $stmt->bind_param("ss", $email, $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    if ($result->num_rows > 0) {
+        echo "<script>alert('Email or Username already exists. Please try again.'); window.history.back();</script>";
+    } else {
+        // Generate random IDs
+        $user_id = rand(10000, 99999);
+        $address_id = rand(10000, 99999);
+
+        // Hash the password
+        $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
+
+        // Insert into UserTable
+        $insert_user = "INSERT INTO UserTable (User_ID, First_name, Last_name, Email, Password, Username, Contact_number, Date_of_birth)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        $user_stmt = $conn->prepare($insert_user);
+        $user_stmt->bind_param("isssssis", $user_id, $first, $last, $email, $hashed_password, $username, $contact, $dob);
+
+        if ($user_stmt->execute()) {
+            // Insert into AddressTable
+            $insert_address = "INSERT INTO AddressTable (Address_ID, User_ID, Street_Address, Barangay, City, Province, Zip_code)
+                               VALUES (?, ?, ?, ?, ?, ?, ?)";
+            $addr_stmt = $conn->prepare($insert_address);
+            $addr_stmt->bind_param("iissssi", $address_id, $user_id, $street, $barangay, $city, $province, $zipcode);
+
+            if ($addr_stmt->execute()) {
+                // Success! Redirect
+                header("Location: page1.php");
+                exit();
+            } else {
+                echo "User saved but failed to insert address: " . $addr_stmt->error;
+            }
+        } else {
+            echo "Failed to insert user: " . $user_stmt->error;
+        }
+    }
+
+    $conn->close();
+    exit();
+}
+?>
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABC |DB - Home</title>
-    <style>
-        body {
-            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            height: 100vh;
-            margin: 0;
-            background-color: #5f6c5a;
-        }
-        footer { 
-            bottom: 0; 
-            padding: 3px 0; 
-            background-color: #5f6c5a;
-            color: white;
-            text-align: center;
-            position: fixed;
-            left: 0;
-            width: 100%;
-            z-index: 1000;
-        }
-    </style>
-    </head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ABC|DB - Sign Up</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      height: 100vh;
+      margin: 0;
+      background-color: #5f6c5a;
+      font-size: 18px;
+      padding-bottom: 50px;
+    }
+    footer {
+      bottom: 0;
+      padding: 3px 0;
+      background-color: #5f6c5a;
+      color: white;
+      text-align: center;
+      position: fixed;
+      left: 0;
+      width: 100%;
+      z-index: 1000;
+    }
+    h2 {
+      text-align: center;
+      color: white;
+      margin-top: 60px;
+      margin-bottom: 40px;
+    }
+    form {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #fff;
+      padding: 20px;
+      border-radius: 24px;
+      width: 40%;
+      margin: 0 auto;
+    }
+    fieldset {
+      border: 2px solid #5f6c5a;
+      border-radius: 14px;
+      padding: 15px;
+      width: 80%;
+      max-width: 600px;
+    }
+    label {
+      display: block;
+      margin: 10px 0;
+    }
+    input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="submit"] {
+      width: 96%;
+      padding: 8px;
+      margin: 5px 0 15px 0;
+      border-radius: 9px;
+      font-size: 18px;
+    }
+    input[type="submit"]:hover {
+      background-color: #475345;
+    }
+    input[type="submit"] {
+      background-color: #5f6c5a;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      padding: 10px 20px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
 <body>
-    
+  <h2>Wanna Shop? Sign Up!</h2>
+  <form action="signup.php" method="POST" onsubmit="return validateForm()">
+    <fieldset>
+      <legend><strong>User Information</strong></legend>
+      <label>First Name: <input type="text" name="first_name" required></label>
+      <label>Last Name: <input type="text" name="last_name" required></label>
+      <label>Email: <input type="email" name="email" id="email" required></label>
+      <label>Username: <input type="text" name="username" required></label>
+      <label>Password: <input type="password" name="password" required></label>
+      <label>Contact Number: <input type="text" name="contact_number" pattern="\d{11}" required></label>
+      <label>Date of Birth: <input type="date" name="dob" required></label>
+    </fieldset>
 
-    <footer>
-        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
-    </footer>
+    <br />
+
+    <fieldset>
+      <legend><strong>Address Information</strong></legend>
+      <label>Street Address: <input type="text" name="street" required></label>
+      <label>Barangay: <input type="text" name="barangay" required></label>
+      <label>City: <input type="text" name="city" required></label>
+      <label>Province: <input type="text" name="province" required></label>
+      <label>Zip Code: <input type="text" name="zipcode" pattern="\d{4,5}" required></label>
+    </fieldset>
+
+    <br />
+    <input type="submit" value="Sign Up" />
+  </form>
+
+  <script>
+    function validateForm() {
+      const email = document.getElementById("email").value;
+      const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!regex.test(email)) {
+        alert("Please enter a valid email address.");
+        return false;
+      }
+      return true;
+    }
+  </script>
 </body>
 </html>

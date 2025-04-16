@@ -1,3 +1,42 @@
+<?php
+// Assuming you've got the login form and have retrieved $email and $password from POST
+
+// Connect to the database
+$conn = new mysqli($host, $user, $password, $database);
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+
+$email = $_POST['email'];
+$password = $_POST['password'];  // Plain password from user input
+
+// Check if the email exists in the database
+$check_sql = "SELECT * FROM UserTable WHERE Email = ?";
+$stmt = $conn->prepare($check_sql);
+$stmt->bind_param("s", $email);
+$stmt->execute();
+$result = $stmt->get_result();
+
+if ($result->num_rows > 0) {
+    // Fetch user data
+    $user = $result->fetch_assoc();
+    
+    // Verify the password
+    if (password_verify($password, $user['Password'])) {
+        // Password is correct
+        echo "Login successful!";
+    } else {
+        // Incorrect password
+        echo "Incorrect password.";
+    }
+} else {
+    // Email not found
+    echo "Email not registered.";
+}
+
+$conn->close();
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -23,7 +62,8 @@
             z-index: 1000;
         }
     </style>
-    </head>
+</head>
+
 <body>
     
 

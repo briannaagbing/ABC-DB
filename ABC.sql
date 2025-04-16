@@ -11,27 +11,35 @@ CREATE TABLE AdminTable (
 
 -- User Table
 CREATE TABLE UserTable (
-    User_ID INT(5) PRIMARY KEY NOT NULL,
-    First_name VARCHAR(30) NOT NULL,
-    Last_name VARCHAR(30) NOT NULL,
-    Email VARCHAR(30) NOT NULL,
-    Password VARCHAR(30) NOT NULL,
-    Username VARCHAR(30) NOT NULL,
-    Contact_number BIGINT(11) NOT NULL,
-    Date_of_birth DATE NOT NULL
+  User_ID INT PRIMARY KEY,
+  First_name VARCHAR(50),
+  Last_name VARCHAR(50),
+  Email VARCHAR(100) UNIQUE,
+  Password VARCHAR(255),
+  Username VARCHAR(50) UNIQUE,
+  Contact_number VARCHAR(15),
+  Date_of_birth DATE
 );
+
+DROP TABLE UserTable;
+DROP TABLE AddressTable;
+DROP TABLE OrderTable;
+DROP TABLE PaymentTable;
+DROP TABLE PurchasingTable;
+
 
 -- Address Table
 CREATE TABLE AddressTable (
-    Address_ID INT(5) PRIMARY KEY NOT NULL,
-    User_ID INT(5) NOT NULL,
-    Street_Address VARCHAR(55) NOT NULL,
-    Barangay VARCHAR(30) NOT NULL,
-    City VARCHAR(30) NOT NULL,
-    Province VARCHAR(55) NOT NULL,
-    Zip_code INT(5) NOT NULL,
-    FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID)
+  Address_ID INT PRIMARY KEY,
+  User_ID INT,
+  Street_Address VARCHAR(100),
+  Barangay VARCHAR(50),
+  City VARCHAR(50),
+  Province VARCHAR(50),
+  Zip_code VARCHAR(10),
+  FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID)
 );
+
 
 -- Category Table
 CREATE TABLE CategoryTable (
