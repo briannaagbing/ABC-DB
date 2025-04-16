@@ -5,10 +5,17 @@ USE ABC_DB;
 CREATE TABLE AdminTable (
     Admin_ID INT(2) PRIMARY KEY NOT NULL,
     Admin_username VARCHAR(20) NOT NULL,
-    Admin_email VARCHAR(30) NOT NULL,
-    Admin_password VARCHAR(30) NOT NULL
+    Admin_email VARCHAR(80) NOT NULL,
+    Admin_password VARCHAR(255) NOT NULL
 );
 
+INSERT INTO AdminTable (Admin_ID, Admin_username, Admin_email, Admin_password)
+VALUES
+(1, 'brianna', 'briannapaula.agbing@letran.edu.ph', 'admin1'), 
+(2, 'jewelynn', 'jewelynn.baldesancho@letran.edu.ph', 'admin2'), 
+(3, 'adrienne', 'adriennerei.cabristante@letran.edu.ph', 'admin3');
+
+    
 -- User Table
 CREATE TABLE UserTable (
   User_ID INT PRIMARY KEY,
@@ -26,6 +33,7 @@ DROP TABLE AddressTable;
 DROP TABLE OrderTable;
 DROP TABLE PaymentTable;
 DROP TABLE PurchasingTable;
+DROP TABLE AdminTable;
 
 
 -- Address Table
@@ -116,6 +124,11 @@ INSERT INTO CategoryTable VALUES
 (4, 'Professional Cameras'),
 (5, 'Studio and Broadcast Cameras'),
 (6, 'Accessories');
+
+ALTER TABLE ProductTable ADD COLUMN Stock INT NOT NULL DEFAULT 5;
+SELECT* FROM ProductTable;
+ALTER TABLE ProductTable
+DROP COLUMN Stock;
 
 
 INSERT INTO ProductTable (Product_ID, Category_ID, Product_name, Price) VALUES
@@ -284,6 +297,9 @@ CREATE TABLE ImageTable (
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );	
 
+
+
+
 INSERT INTO ImageTable (Image_ID, Product_ID, Img_1, Img_2, Img_3, Img_4) VALUES
 
 (1, 'A101', 'A101_1.webp', 'A101_2.webp', 'A101_3.webp', NULL),
@@ -419,135 +435,136 @@ CREATE TABLE DescriptionTable (
     Dimension VARCHAR(200) NOT NULL,
     Features VARCHAR(255) NOT NULL,
     Special_Features VARCHAR(255),
-    Stock INT NOT NULL,
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );
 
-INSERT INTO DescriptionTable (Desc_ID, Product_ID, Dimension, Features, Special_Features, Stock) VALUES
+DROP TABLE DescriptionTable;
 
-(1, 'A101', '4.5×2.2×2.0 in', '5.7K video, 72MP photos, touchscreen', 'Waterproof up to 11m, AI editing', 50),
-(2, 'A102', '2.8×2.8×2.4 in', '5.6K video, HyperSmooth, 360° audio', 'Waterproof, rugged design', 30),
-(3, 'A103', '3.3×3.3×3.3 in', '5.7K video, 60MP photos, touchscreen', 'Magnesium alloy body, dual lenses', 20),
+INSERT INTO DescriptionTable (Desc_ID, Product_ID, Dimension, Features, Special_Features) VALUES
 
-(4, 'A201', 'Dimensions: 113 x 46 x 29 mm', 'Features: Dual-Lens Spherical Video, HDR Video, Live Streaming', 'Special Features: Waterproof up to 10m', 40),
-(5, 'A202', '4.0×2.5×2.2 in', '4K video, dual OLED screens', 'Integrated storage, Wi-Fi 6', 25),
-(6, 'A203', '4.1×1.6×1.8 in', '4K video, 1" sensor, 3-axis gimbal', ' Rotatable screen, digital zoom', 15),
-(7, 'A204', '2.7×2.8×2.4 in', '4K video, 400fps slow-mo, magnetic mount', '10-bit color, interchangeable lenses', 35),
+(1, 'A101', '4.5×2.2×2.0 in', '5.7K video, 72MP photos, touchscreen', 'Waterproof up to 11m, AI editing'),
+(2, 'A102', '2.8×2.8×2.4 in', '5.6K video, HyperSmooth, 360° audio', 'Waterproof, rugged design'),
+(3, 'A103', '3.3×3.3×3.3 in', '5.7K video, 60MP photos, touchscreen', 'Magnesium alloy body, dual lenses'),
 
-(8, 'A301', '3.0×3.0×2.2 in', '4K HDR video, 20MP sensor', 'Adjustable aperture, wide FOV', 30),
-(9, 'A302', '5.0×4.0×2.0 in', 'Dual sensors, 48MP stills, 4K60 video', 'Omnidirectional obstacle sensing, extended flight', 30),
-(10, 'A303', '(ultra-light, <249g) ~4.3×3.0×2.0 in', '4K60 HDR, 48MP stills, obstacle sensing', 'Ultra-compact, long-range transmission', 30),
-(11, 'A304', '~4.5×4.5×3.0 in', '4K60 video, FPV mode, 155° FOV', 'Turtle mode, FPV goggles support', 30),
-(12, 'A305', '6.0×5.5×3.5 in (folded)', 'Triple-camera (Hasselblad, telephoto), 5.1K video', '3-axis gimbal, advanced sensors', 30),  
+(4, 'A201', 'Dimensions: 113 x 46 x 29 mm', 'Features: Dual-Lens Spherical Video, HDR Video, Live Streaming', 'Special Features: Waterproof up to 10m'),
+(5, 'A202', '4.0×2.5×2.2 in', '4K video, dual OLED screens', 'Integrated storage, Wi-Fi 6'),
+(6, 'A203', '4.1×1.6×1.8 in', '4K video, 1" sensor, 3-axis gimbal', ' Rotatable screen, digital zoom'),
+(7, 'A204', '2.7×2.8×2.4 in', '4K video, 400fps slow-mo, magnetic mount', '10-bit color, interchangeable lenses'),
 
-(13, 'D101', '118×68×53 mm', '5MP CCD, 3x optical zoom', 'DIGIC processor, manual controls', 60),
-(14, 'D102', '128×75×55 mm', '40.2MP APS-C sensor, 23mm f/2 lens', 'IBIS, 6.2K video, film simulations', 45),
-(15, 'D103', '123.8×84×48.8 mm', '40.2MP sensor, 2.36M-dot EVF', 'Film simulation dial, IBIS', 35),
-(16, 'D104', '130×80.3×92.6 mm', '60MP full-frame sensor, 28mm f/1.7 lens', '8K video, IP52 rating', 20),
-(17, 'D105', '109.4×61.9×35.2 mm', '24.2MP APS-C sensor, 40mm equiv. lens', 'IBIS, compact design', 30),
-(18, 'D106', '102×58×43 mm', '20.1MP 1" sensor, 24–200mm zoom', 'Real-time Eye AF, 4K video', 30),
-(19, 'D107', '105.5×60×46.4 mm', '20.1MP 1" sensor, 20mm f/2 lens', 'Vlogging features, flip screen', 30),
+(8, 'A301', '3.0×3.0×2.2 in', '4K HDR video, 20MP sensor', 'Adjustable aperture, wide FOV'),
+(9, 'A302', '5.0×4.0×2.0 in', 'Dual sensors, 48MP stills, 4K60 video', 'Omnidirectional obstacle sensing, extended flight'),
+(10, 'A303', '(ultra-light, <249g) ~4.3×3.0×2.0 in', '4K60 HDR, 48MP stills, obstacle sensing', 'Ultra-compact, long-range transmission'),
+(11, 'A304', '~4.5×4.5×3.0 in', '4K60 video, FPV mode, 155° FOV', 'Turtle mode, FPV goggles support'),
+(12, 'A305', '6.0×5.5×3.5 in (folded)', 'Triple-camera (Hasselblad, telephoto), 5.1K video', '3-axis gimbal, advanced sensors'),  
 
-(20, 'D201', '109.6×71×27.8 mm', '16.4MP sensor, 5x optical zoom', 'Waterproof to 25m, shockproof', 30),
-(21, 'D202', '140×79×88 mm', '16.5MP APS-C sensor, 23mm f/1.7 lens', 'Waterproof to 15m, shockproof', 30),
-(22, 'D203', '112×66×29 mm', '16MP sensor, 5x optical zoom', 'Waterproof to 30m, GPS', 30),
-(23, 'D204', '113×65×33 mm', '12MP sensor, 4x optical zoom', 'Waterproof to 15m, macro modes', 30),
-(24, 'D205', '116.7×76.1×37.3 mm', '20.4MP sensor, 4.6x zoom', 'Waterproof to 31m, EVF', 30),
+(13, 'D101', '118×68×53 mm', '5MP CCD, 3x optical zoom', 'DIGIC processor, manual controls'),
+(14, 'D102', '128×75×55 mm', '40.2MP APS-C sensor, 23mm f/2 lens', 'IBIS, 6.2K video, film simulations'),
+(15, 'D103', '123.8×84×48.8 mm', '40.2MP sensor, 2.36M-dot EVF', 'Film simulation dial, IBIS'),
+(16, 'D104', '130×80.3×92.6 mm', '60MP full-frame sensor, 28mm f/1.7 lens', '8K video, IP52 rating'),
+(17, 'D105', '109.4×61.9×35.2 mm', '24.2MP APS-C sensor, 40mm equiv. lens', 'IBIS, compact design'),
+(18, 'D106', '102×58×43 mm', '20.1MP 1" sensor, 24–200mm zoom', 'Real-time Eye AF, 4K video'),
+(19, 'D107', '105.5×60×46.4 mm', '20.1MP 1" sensor, 20mm f/2 lens', 'Vlogging features, flip screen'),
 
-(25, 'F101', '115×54×34 mm', '27-exposure ISO 400 film', 'Built-in flash, focus-free', 50),
-(26, 'F102', 'Approx. 115×60×34 mm', '27-exposure ISO 400 B&W film', 'Built-in flash, 30mm lens', 50),   
-(27, 'F103', '124×66×36 mm', '27-exposure ISO 800 film', 'Built-in flash, focus-free', 50),
+(20, 'D201', '109.6×71×27.8 mm', '16.4MP sensor, 5x optical zoom', 'Waterproof to 25m, shockproof'),
+(21, 'D202', '140×79×88 mm', '16.5MP APS-C sensor, 23mm f/1.7 lens', 'Waterproof to 15m, shockproof'),
+(22, 'D203', '112×66×29 mm', '16MP sensor, 5x optical zoom', 'Waterproof to 30m, GPS'),
+(23, 'D204', '113×65×33 mm', '12MP sensor, 4x optical zoom', 'Waterproof to 15m, macro modes'),
+(24, 'D205', '116.7×76.1×37.3 mm', '20.4MP sensor, 4.6x zoom', 'Waterproof to 31m, EVF'),
 
-(28, 'F201', '~120×65×35 mm', '27-exposure ISO 400 film, 31mm lens', 'Built-in flash, simple operation', 50),
-(29, 'F202', '~115×60×33 mm', '35mm film, reloadable, fixed-focus lens', 'Color gel filters, built-in flash', 50),
+(25, 'F101', '115×54×34 mm', '27-exposure ISO 400 film', 'Built-in flash, focus-free'),
+(26, 'F102', 'Approx. 115×60×34 mm', '27-exposure ISO 400 B&W film', 'Built-in flash, 30mm lens'),   
+(27, 'F103', '124×66×36 mm', '27-exposure ISO 800 film', 'Built-in flash, focus-free'),
 
-(30, 'F301', '87×122.9×36 mm', '1/5-inch CMOS sensor, 2560×1920 pixels', '10 lens & film effects, Bluetooth', 100),
-(31, 'F302', '82.5×122.9×36.7 mm', '1/5-inch CMOS sensor, 2560×1920 pixels', 'Sound recording, remote shooting', 80),
-(32, 'F303', '150.2×112.2×96 mm', 'i-Type & 600 film, autofocus, built-in flash', 'Bluetooth, app-controlled modes', 70),
-(33, 'F304', '150×112×95 mm', 'i-Type & 600 film, fixed-focus lens', 'Built-in flash, self-timer', 60),
-(34, 'F305', '120×75×25 mm', '10MP sensor, ZINK 2×3" prints', 'No screen, instant printing', 50),
+(28, 'F201', '~120×65×35 mm', '27-exposure ISO 400 film, 31mm lens', 'Built-in flash, simple operation'),
+(29, 'F202', '~115×60×33 mm', '35mm film, reloadable, fixed-focus lens', 'Color gel filters, built-in flash'),
 
-(35, 'PR101', '138.4×97.5×88.4 mm', '20MP full-frame CMOS, 4K video', 'IBIS, Dual Pixel AF II', 60),
-(36, 'PR102', '134.6×92.8×63.8 mm', '26.1MP APS-C sensor, 4K/60p video', 'IBIS, film simulations', 60),
-(37, 'PR103', '134×100.5×69.5 mm', '24.5MP full-frame sensor, 4K video', 'Dual EXPEED 6 processors', 60),    
-(38, 'PR104', '134.1×90.9×68.9 mm', '20MP Four Thirds sensor, 4K video', 'IBIS, weather-sealed body', 60),
-(39, 'PR105', '138.5×98.1×87.4 mm', '20.3MP Micro Four Thirds sensor, 4K/60p video', 'IBIS, professional video features', 60),
-(40, 'PR106', '126.9×95.6×73.7 mm', '24.2MP full-frame sensor, 4K video', '5-axis IBIS, Eye AF', 60),
+(30, 'F301', '87×122.9×36 mm', '1/5-inch CMOS sensor, 2560×1920 pixels', '10 lens & film effects, Bluetooth'),
+(31, 'F302', '82.5×122.9×36.7 mm', '1/5-inch CMOS sensor, 2560×1920 pixels', 'Sound recording, remote shooting'),
+(32, 'F303', '150.2×112.2×96 mm', 'i-Type & 600 film, autofocus, built-in flash', 'Bluetooth, app-controlled modes'),
+(33, 'F304', '150×112×95 mm', 'i-Type & 600 film, fixed-focus lens', 'Built-in flash, self-timer'),
+(34, 'F305', '120×75×25 mm', '10MP sensor, ZINK 2×3" prints', 'No screen, instant printing'),
 
-(41, 'PR201', '150.7×116.4×75.9 mm', '30.4MP full-frame CMOS, 4K video', 'Dual Pixel AF, GPS', 80),
-(42, 'PR202', '158×167.6×82.6 mm', '20.1MP full-frame CMOS, 5.5K video', 'Dual CFexpress slots, 16 fps', 80),
-(43, 'PR203', '146×124×78.5 mm', '45.7MP full-frame sensor, 4K video', 'Back-illuminated sensor, 7 fps', 80),
+(35, 'PR101', '138.4×97.5×88.4 mm', '20MP full-frame CMOS, 4K video', 'IBIS, Dual Pixel AF II'),
+(36, 'PR102', '134.6×92.8×63.8 mm', '26.1MP APS-C sensor, 4K/60p video', 'IBIS, film simulations'),
+(37, 'PR103', '134×100.5×69.5 mm', '24.5MP full-frame sensor, 4K video', 'Dual EXPEED 6 processors'),    
+(38, 'PR104', '134.1×90.9×68.9 mm', '20MP Four Thirds sensor, 4K video', 'IBIS, weather-sealed body'),
+(39, 'PR105', '138.5×98.1×87.4 mm', '20.3MP Micro Four Thirds sensor, 4K/60p video', 'IBIS, professional video features'),
+(40, 'PR106', '126.9×95.6×73.7 mm', '24.2MP full-frame sensor, 4K video', '5-axis IBIS, Eye AF'),
 
-(44, 'PR301', '123×77×105 mm', '20.2MP 1" CMOS, 25x zoom (24–600mm)', 'Wi-Fi/NFC, 1080p60 video, tilting LCD', 99),
-(45, 'PR302', '146×119×181 mm', '16MP sensor, 125x zoom (24–3000mm)', '4K video, Moon & Bird modes', 99),
-(46, 'PR303', '136.8×98.5×130.7 mm', '20.1MP 1" sensor, 16x zoom', '4K video, 5-axis stabilization', 99),
+(41, 'PR201', '150.7×116.4×75.9 mm', '30.4MP full-frame CMOS, 4K video', 'Dual Pixel AF, GPS'),
+(42, 'PR202', '158×167.6×82.6 mm', '20.1MP full-frame CMOS, 5.5K video', 'Dual CFexpress slots, 16 fps'),
+(43, 'PR203', '146×124×78.5 mm', '45.7MP full-frame sensor, 4K video', 'Back-illuminated sensor, 7 fps'),
 
-(47, 'PR401', '150×104.2×87.2 mm', '102MP medium format sensor', 'IBIS, 4K video, weather-sealed', 10),
-(48, 'PR402', '147.5×113.8×91.4 mm', '51.4MP medium format sensor', 'Detachable EVF, tilting LCD', 8),
-(49, 'PR403', '102×91×84 mm (with CFV II 50C)', '50MP medium format CMOS', 'Modular design, vintage lens support', 5),
-(50, 'PR404', '148×97×70 mm', '50MP medium format CMOS', 'Touchscreen, USB-C, Wi-Fi', 30),
-(51, 'PR405', '156×117×123 mm', '51.4MP medium format sensor', 'Weather-sealed, tilting LCD', 20),
-(52, 'PR406', '152×135×160 mm', '150MP medium format sensor', 'Capture One integration, Ethernet', 10),
+(44, 'PR301', '123×77×105 mm', '20.2MP 1" CMOS, 25x zoom (24–600mm)', 'Wi-Fi/NFC, 1080p60 video, tilting LCD'),
+(45, 'PR302', '146×119×181 mm', '16MP sensor, 125x zoom (24–3000mm)', '4K video, Moon & Bird modes'),
+(46, 'PR303', '136.8×98.5×130.7 mm', '20.1MP 1" sensor, 16x zoom', '4K video, 5-axis stabilization'),
 
-(53, 'S101', '156×115×153 mm', '4.5K large-format sensor', 'ARRI color science, PL mount', 40),
-(54, 'S102', '193×146×205 mm', '4K 2/3" sensor, B4 mount', 'ND filters, dual CFast slots', 40),
-(55, 'S103', '191×258×433 mm', '1" CMOS, 15x zoom lens', '4K 60p, HDR, HEVC recording', 40),
-(56, 'S104', '342×267×160 mm', '2/3" MOS, AVC-ULTRA codecs', 'Dual SDI, wireless LAN', 40),
-(57, 'S105', '102×102×102 mm', '6K Super35 global shutter', 'Compact, RF mount, 16+ stops DR', 40),
-(58, 'S106', '116×153×114 mm', '4K full-frame CMOS sensor', 'S-Cinetone, fast hybrid AF', 40),
-(59, 'S107', '142.5×149×307.8 mm', '6K full-frame sensor', 'Dual Base ISO, 10-bit 4:2:2', 40),
-(60, 'S108', '147×146×172 mm', '6K full-frame sensor', 'Dual Base ISO, PL mount', 40),
+(47, 'PR401', '150×104.2×87.2 mm', '102MP medium format sensor', 'IBIS, 4K video, weather-sealed'),
+(48, 'PR402', '147.5×113.8×91.4 mm', '51.4MP medium format sensor', 'Detachable EVF, tilting LCD'),
+(49, 'PR403', '102×91×84 mm (with CFV II 50C)', '50MP medium format CMOS', 'Modular design, vintage lens support'),
+(50, 'PR404', '148×97×70 mm', '50MP medium format CMOS', 'Touchscreen, USB-C, Wi-Fi'),
+(51, 'PR405', '156×117×123 mm', '51.4MP medium format sensor', 'Weather-sealed, tilting LCD'),
+(52, 'PR406', '152×135×160 mm', '150MP medium format sensor', 'Capture One integration, Ethernet'),
 
-(61, 'S201', '~124×140×160 mm', 'Up to 4K UHD recording, 14+ stops dynamic range', 'ALEXA image quality, up to 200fps, natural skin tones', 100),
-(62, 'S202', '202×209×146 mm', '12K Super 35 sensor (80MP), 14 stops dynamic range', 'Interchangeable PL mount, built-in ND filters, dual CFast and UHS-II SD card recorders, SuperSpeed USB-C expansion port', 100),
-(63, 'S203', '~180×160×250 mm', 'Native 4K UHD, HDR support', 'High-speed imaging, flexible format support', 100),
-(64, 'S204', '~180×160×250 mm', '2/3" 3MOS sensor, 1080p at 240fps', 'High-speed recording, HDR support', 100),
-(65, 'S205', '~140×100×130 mm', '8K Super 35 sensor (35.4MP), 16.5+ stops dynamic range', 'Modular design, REDCODE RAW recording', 100),
+(53, 'S101', '156×115×153 mm', '4.5K large-format sensor', 'ARRI color science, PL mount'),
+(54, 'S102', '193×146×205 mm', '4K 2/3" sensor, B4 mount', 'ND filters, dual CFast slots'),
+(55, 'S103', '191×258×433 mm', '1" CMOS, 15x zoom lens', '4K 60p, HDR, HEVC recording'),
+(56, 'S104', '342×267×160 mm', '2/3" MOS, AVC-ULTRA codecs', 'Dual SDI, wireless LAN'),
+(57, 'S105', '102×102×102 mm', '6K Super35 global shutter', 'Compact, RF mount, 16+ stops DR'),
+(58, 'S106', '116×153×114 mm', '4K full-frame CMOS sensor', 'S-Cinetone, fast hybrid AF'),
+(59, 'S107', '142.5×149×307.8 mm', '6K full-frame sensor', 'Dual Base ISO, 10-bit 4:2:2'),
+(60, 'S108', '147×146×172 mm', '6K full-frame sensor', 'Dual Base ISO, PL mount'),
 
-(66, 'AC101', '31×18×52 cm', 'Holds DSLR with lens, 15" laptop compartment', 'Modular accessories, all-weather cover', 100),
-(67, 'AC102', '~30×20×50 cm', 'Customizable dividers, laptop compartment', 'Water-resistant, durable materials', 80),
-(68, 'AC103', '~30×20×15 cm', 'Fits DSLR or mirrorless camera, 1-2 lenses', 'Waxed canvas/leather, removable strap', 60),
+(61, 'S201', '~124×140×160 mm', 'Up to 4K UHD recording, 14+ stops dynamic range', 'ALEXA image quality, up to 200fps, natural skin tones'),
+(62, 'S202', '202×209×146 mm', '12K Super 35 sensor (80MP), 14 stops dynamic range', 'Interchangeable PL mount, built-in ND filters, dual CFast and UHS-II SD card recorders, SuperSpeed USB-C expansion port'),
+(63, 'S203', '~180×160×250 mm', 'Native 4K UHD, HDR support', 'High-speed imaging, flexible format support'),
+(64, 'S204', '~180×160×250 mm', '2/3" 3MOS sensor, 1080p at 240fps', 'High-speed recording, HDR support'),
+(65, 'S205', '~140×100×130 mm', '8K Super 35 sensor (35.4MP), 16.5+ stops dynamic range', 'Modular design, REDCODE RAW recording'),
 
-(69, 'AC201', '~56×38×21 mm', '7.2V, 1865mAh lithium-ion battery', 'Compatible with select Canon DSLRs', 200),
-(70, 'AC202', '~47×32×15 mm', '7.2V, 1260mAh lithium-ion battery', 'Improved heat resistance for video', 150),
-(71, 'AC203', '~35×30×12 mm', '3.85V, 1720mAh lithium-ion battery', 'Enhanced cold-weather performance', 120),
+(66, 'AC101', '31×18×52 cm', 'Holds DSLR with lens, 15" laptop compartment', 'Modular accessories, all-weather cover'),
+(67, 'AC102', '~30×20×50 cm', 'Customizable dividers, laptop compartment', 'Water-resistant, durable materials'),
+(68, 'AC103', '~30×20×15 cm', 'Fits DSLR or mirrorless camera, 1-2 lenses', 'Waxed canvas/leather, removable strap'),
 
-(72, 'AC301', '~68×61×28 mm', 'Dual USB-C ports, up to 60W output', 'GaN technology, compact design', 100),
-(73, 'AC302', '~95×70×35 mm', 'Battery charger for Nikon EN-EL15 series', 'LED charging indicator', 80),
-(74, 'AC303', '~95×70×35 mm', 'Battery charger for Canon LP-E6 series', 'LED charging indicator', 60), -- _2
+(69, 'AC201', '~56×38×21 mm', '7.2V, 1865mAh lithium-ion battery', 'Compatible with select Canon DSLRs'),
+(70, 'AC202', '~47×32×15 mm', '7.2V, 1260mAh lithium-ion battery', 'Improved heat resistance for video'),
+(71, 'AC203', '~35×30×12 mm', '3.85V, 1720mAh lithium-ion battery', 'Enhanced cold-weather performance'),
 
-(75, 'AC401', '~145×111×85 mm', 'Holds 2 LP-E6 batteries, vertical controls', 'Shutter release, multi-controller, AF button', 50), -- _2
-(76, 'AC402', '~135×50×100 mm', 'Holds 2 NP-W126S batteries, vertical controls', 'Boost mode, extended 4K recording', 40),
-(77, 'AC403', '~289×207×65 mm', '4500mAh Li-ion, dual flash ports', '900–1800 full-power flashes, 1s recycle', 30), -- _2
+(72, 'AC301', '~68×61×28 mm', 'Dual USB-C ports, up to 60W output', 'GaN technology, compact design'),
+(73, 'AC302', '~95×70×35 mm', 'Battery charger for Nikon EN-EL15 series', 'LED charging indicator'),
+(74, 'AC303', '~95×70×35 mm', 'Battery charger for Canon LP-E6 series', 'LED charging indicator'), -- _2
 
-(78, 'AC501', ' Varies by model (e.g., 24" x 24")', 'Silver interior, quick setup', 'Deep parabolic design, travel-friendly', 20),
-(79, 'AC502', '51×51×51 mm', '400 lumens, 5700K, 90+ CRI', 'App-controlled, waterproof to 30 ft', 15),
-(80, 'AC503', '~130×100×100 mm', 'Silicone diffuser, magnetic mount', '300% light spread, 360° rotation', 10), -- _2
+(75, 'AC401', '~145×111×85 mm', 'Holds 2 LP-E6 batteries, vertical controls', 'Shutter release, multi-controller, AF button'), -- _2
+(76, 'AC402', '~135×50×100 mm', 'Holds 2 NP-W126S batteries, vertical controls', 'Boost mode, extended 4K recording'),
+(77, 'AC403', '~289×207×65 mm', '4500mAh Li-ion, dual flash ports', '900–1800 full-power flashes, 1s recycle'), -- _2
 
-(81,'AC601', '35mm roll film', 'ISO 50, vivid colors, fine grain', 'Ideal for landscapes, daylight use',100),
-(82,'AC602', '8.8×10.7 cm', 'ISO 680, integral 600 film', 'Vivid colors, 30–40 min development', 80),
-(83,'AC603', '35mm roll film', 'ISO 400, fine grain, natural skin tones', 'Versatile for various lighting', 60), 
-(84,'AC604', '107×88 mm', 'ISO 640, color instant film', 'Built-in battery, white frame', 50), 
+(78, 'AC501', ' Varies by model (e.g., 24" x 24")', 'Silver interior, quick setup', 'Deep parabolic design, travel-friendly'),
+(79, 'AC502', '51×51×51 mm', '400 lumens, 5700K, 90+ CRI', 'App-controlled, waterproof to 30 ft'),
+(80, 'AC503', '~130×100×100 mm', 'Silicone diffuser, magnetic mount', '300% light spread, 360° rotation'), -- _2
 
-(85, 'AC701', '103.2×117.3 mm', '85mm focal length, f/1.2 aperture', 'Aspherical & UD elements, fast AF', 100),
-(86, 'AC702', '88.5×202.5 mm', '70–200mm zoom, f/2.8 aperture', 'Fast AF, VR stabilization', 80),
-(87, 'AC703', '88×200 mm', '70–200mm zoom, f/2.8 aperture', 'G Master optics, OSS', 60),
+(81,'AC601', '35mm roll film', 'ISO 50, vivid colors, fine grain', 'Ideal for landscapes, daylight use'),
+(82,'AC602', '8.8×10.7 cm', 'ISO 680, integral 600 film', 'Vivid colors, 30–40 min development'),
+(83,'AC603', '35mm roll film', 'ISO 400, fine grain, natural skin tones', 'Versatile for various lighting'), 
+(84,'AC604', '107×88 mm', 'ISO 640, color instant film', 'Built-in battery, white frame'), 
 
-(88, 'AC801', '~21×2.2 cm', 'Supercardioid, +20dB gain knob', 'Stepless analog gain, bump guard', 50), -- _2
-(89, 'AC802', '44×45.3×18.3 mm', 'Dual-channel, 200m range', 'On-board recording, USB & TRS output', 40), -- _2
-(90, 'AC803', '~82×64×24 mm (transmitter)', 'UHF wireless, 100m range', 'ME 2-II lav mic, 8h battery life', 30), -- _2
+(85, 'AC701', '103.2×117.3 mm', '85mm focal length, f/1.2 aperture', 'Aspherical & UD elements, fast AF'),
+(86, 'AC702', '88.5×202.5 mm', '70–200mm zoom, f/2.8 aperture', 'Fast AF, VR stabilization'),
+(87, 'AC703', '88×200 mm', '70–200mm zoom, f/2.8 aperture', 'G Master optics, OSS'),
 
-(91, 'AC901', 'Adjustable fit', 'Ergonomic design, distributes weight', 'High-impact clips, nylon webbing, aluminum lever', 20),
-(92, 'AC902', 'Adjustable 120–130 cm', 'Dual-tone leather, metal split rings', 'Made in Italy, camera hangs ~58 cm from neck', 15),
-(93, 'AC903', 'Varies by size (Small, Medium, Large)', 'Bridle leather, holds up to 3 cameras', 'Cross-body design, quick access', 10),
+(88, 'AC801', '~21×2.2 cm', 'Supercardioid, +20dB gain knob', 'Stepless analog gain, bump guard'), -- _2
+(89, 'AC802', '44×45.3×18.3 mm', 'Dual-channel, 200m range', 'On-board recording, USB & TRS output'), -- _2
+(90, 'AC803', '~82×64×24 mm (transmitter)', 'UHF wireless, 100m range', 'ME 2-II lav mic, 8h battery life'), -- _2
 
-(94,'AC1001', '122×98×70 mm', 'Adjustable hard stops, marker disc', 'Compatible with 15mm & 19mm rods', 100),
-(95,'AC1002', '147.4×203.6×372.8 mm', '3-axis gimbal, 2.2 kg payload', 'Foldable quick release plate, motor lock', 80),
+(91, 'AC901', 'Adjustable fit', 'Ergonomic design, distributes weight', 'High-impact clips, nylon webbing, aluminum lever'),
+(92, 'AC902', 'Adjustable 120–130 cm', 'Dual-tone leather, metal split rings', 'Made in Italy, camera hangs ~58 cm from neck'),
+(93, 'AC903', 'Varies by size (Small, Medium, Large)', 'Bridle leather, holds up to 3 cameras', 'Cross-body design, quick access'),
 
-(96,'AC1101', '2.13×1.73×0.04 inches', 'Up to 1700MB/s read speed', 'Waterproof, supports 8K video', 100), -- _2
-(97,'AC1102', 'Standard SD card size', 'Up to 300MB/s read, 260MB/s write', 'Vibration and X-ray proof', 80), -- _2
-(98,'AC1103', 'Standard SD card size', 'Up to 300MB/s read, 299MB/s write', 'Crush, shock, and waterproof (IP68)', 60), -- _2
+(94,'AC1001', '122×98×70 mm', 'Adjustable hard stops, marker disc', 'Compatible with 15mm & 19mm rods'),
+(95,'AC1002', '147.4×203.6×372.8 mm', '3-axis gimbal, 2.2 kg payload', 'Foldable quick release plate, motor lock'),
 
-(99, 'AC1201', 'Varies by model', 'Supports up to 6kg, 65mm flat base', 'Pan & tilt lock, 6-step counterbalance', 50),
-(100, 'AC1202', 'Folded: 42.5 cm; Extended: 153 cm', 'Carbon fiber, supports up to 10kg', '180° leg folding system', 40),
-(101, 'AC1203', '8.5×11×38 cm', 'Supports up to 4kg, fluid video head', 'Flexible legs, aluminum build', 30);
+(96,'AC1101', '2.13×1.73×0.04 inches', 'Up to 1700MB/s read speed', 'Waterproof, supports 8K video'), -- _2
+(97,'AC1102', 'Standard SD card size', 'Up to 300MB/s read, 260MB/s write', 'Vibration and X-ray proof'), -- _2
+(98,'AC1103', 'Standard SD card size', 'Up to 300MB/s read, 299MB/s write', 'Crush, shock, and waterproof (IP68)'), -- _2
+
+(99, 'AC1201', 'Varies by model', 'Supports up to 6kg, 65mm flat base', 'Pan & tilt lock, 6-step counterbalance'),
+(100, 'AC1202', 'Folded: 42.5 cm; Extended: 153 cm', 'Carbon fiber, supports up to 10kg', '180° leg folding system'),
+(101, 'AC1203', '8.5×11×38 cm', 'Supports up to 4kg, fluid video head', 'Flexible legs, aluminum build');

@@ -11,31 +11,57 @@ if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
+$error = "";
+
 // Handle form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = $_POST['username'];
     $raw_password = $_POST['password'];
 
-    $sql = "SELECT * FROM UserTable WHERE Username = ?";
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
+    // Check Admins first
+    $sql_admin = "SELECT * FROM AdminTable WHERE Admin_username = ?";
+    $stmt_admin = $conn->prepare($sql_admin);
+    $stmt_admin->bind_param("s", $username);
+    $stmt_admin->execute();
+    $result_admin = $stmt_admin->get_result();
 
-    if ($result->num_rows === 1) {
-        $user = $result->fetch_assoc();
-        if (password_verify($raw_password, $user['Password'])) {
-            $_SESSION['user_id'] = $user['User_ID'];
-            $_SESSION['username'] = $user['Username'];
-            header("Location: page1.php");
+    if ($result_admin->num_rows === 1) {
+        $admin = $result_admin->fetch_assoc();
+
+        // TEMPORARY: plain text comparison for admin
+        if ($raw_password === $admin['Admin_password']) {
+            echo "Admin login successful!";
+            $_SESSION['admin_id'] = $admin['Admin_ID'];
+            $_SESSION['admin_username'] = $admin['Admin_username'];
+            header("Location: adminHome.php");
             exit();
         } else {
             $error = "Incorrect password.";
         }
     } else {
-        $error = "Username not found.";
+        // If not an admin, check UserTable
+        $sql_user = "SELECT * FROM UserTable WHERE Username = ?";
+        $stmt_user = $conn->prepare($sql_user);
+        $stmt_user->bind_param("s", $username);
+        $stmt_user->execute();
+        $result_user = $stmt_user->get_result();
+
+        if ($result_user->num_rows === 1) {
+            $user = $result_user->fetch_assoc();
+            if (password_verify($raw_password, $user['Password'])) {
+                $_SESSION['user_id'] = $user['User_ID'];
+                $_SESSION['username'] = $user['Username'];
+                header("Location: page1.php");
+                exit();
+            } else {
+                $error = "Incorrect password.";
+            }
+        } else {
+            $error = "Username not found.";
+        }
     }
 }
+
 ?>
 
 

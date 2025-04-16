@@ -2,5 +2,7 @@
 session_start();
 session_unset();
 session_destroy();
-header("Location: Home`2.php");
+header("Location: Home2.php");
 exit();
+
+
