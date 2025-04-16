@@ -64,6 +64,11 @@
             margin: 0 auto;
             display: block;
         }
+
+        p {
+            text-align: justify;
+            text-justify: inter-word;
+        }
     </style>
 </head>
 <body>
@@ -92,19 +97,19 @@
     <div class="main">
         <h1>About ABC|DB</h1>
         <p>
-            Company Background
+        ABC|DB is a dedicated e-commerce platform specializing in cameras and camera accessories. Established to meet the growing demand for high-quality imaging products, ABC|DB caters to photography enthusiasts, professional content creators, and businesses alike. Our online store offers a comprehensive range of products—from DSLR and mirrorless cameras to essential accessories such as lenses, tripods, lighting equipment, and more. With a focus on quality, reliability, and customer satisfaction, ABC|DB is committed to delivering a seamless shopping experience and becoming a trusted name in the camera industry.
         </p>
         <br>
 
         <h1>Mission</h1>
         <p>
-            Mission
+        Our mission at ABC|DB is to provide customers with exceptional camera products and accessories through a convenient, reliable, and customer-centric e-commerce platform. We strive to support and empower individuals and professionals in capturing high-quality visual content by offering products that meet both creative and technical needs.
         </p>
         <br>
 
         <h1>Vision</h1>
         <p>
-            Vision
+        At ABC|DB, our vision is to shape the future of digital imaging by becoming the most trusted and innovative e-commerce brand in the camera industry. We aim to continuously evolve with technology, offer exceptional value, and set new standards in customer experience—enabling creators at all levels to unlock their full potential through access to the best equipment and expert support.
         </p>
     </div>
 
