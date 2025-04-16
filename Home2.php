@@ -9,7 +9,11 @@
         body {
             margin: 0;
             padding: 0;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            padding-bottom: 50px; /* ensures footer doesn't overlap content */
         }
 
         header {
@@ -20,65 +24,15 @@
             text-align: center;
         }
 
-        .sidenav {
-            
-            height: 100%;
-            width: 180px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            background-color: #5f6c5a;
-            padding-top: 50px;
-            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-
-        }
-        .sidenav a {
-            padding: 10px 15px;
-            text-decoration: none;
-            font-size: 18px;
-            color: white;
-            display: block;
-        }
-        .sidenav a:hover {
-            background-color: rgba(255, 255, 255, 0.14);
-            transform: scale(1.05);
-            transition: transform 0.2s;
-        }
-
         footer {
             background-color: #5f6c5a;
             color: white;
             text-align: center;
-            padding: 3cappx 0;
+            padding: 3px;
             position: fixed;
             bottom: 0;
             width: 100%;
         }
-
-        .main {
-            margin-left: 210px;
-            padding: 20px;
-        }
-        .logo{
-            width: 150px; 
-            margin: 0 auto; 
-            display: block; 
-        }
-
-        .checkoutBox {
-            position: relative;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            box-shadow: 15px 15px 15px rgba(0, 0, 0, 0.2);
-            background-color: #f9f9f9;
-            border-radius: 15px;
-            width: 550px;
-            height: 510px;
-            border: 3px solid black;
-            display: flex;
-        }
-
         h2 {
             font-size: 2em;
             color: black;
@@ -86,83 +40,81 @@
             margin: 24px 0;
         }
 
-        .button1 {
+        .image-container {
+            position: relative;
+            width: 80%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .image-container img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .image-container button {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 30px;
+            font-size: 16px;
+            font-weight: bold;
             background-color: #5f6c5a;
             color: white;
             border: none;
-            padding: 10px 10px;
-            text-align: center;
-            font-size: 16px;
-            margin: 4px 2px;
+            border-radius: 15px;
             cursor: pointer;
-        }
-        .button1:hover {
-            background-color: #4CAF50;
-            color: white;
-            transform: scale(1.05);
-            transition: transform 0.2s;
+            font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         }
 
-        .button2 {
-            background-color: darkslategray;
-            color: white;
-            border: none;
-            padding: 10px 10px;
-            text-align: center;
-            font-size: 16px;
-            margin: 4px 2px;
-            cursor: pointer;
-        }
-        .button2:hover {
-            background-color: black;
-            color: white;
-            transform: scale(1.05);
-            transition: transform 0.2s;
+        .image-container button:hover {
+            background-color: rgba(255, 255, 255, 0.14);
         }
 
     </style>
 </head>
 
 <body>
-<header>
-</header>
+    <header>
+    </header>
 
-<div class="sidenav">
-        <a href="Home2.php">
-            <img src="pics/whitelogo.png" alt="Logo" class="logo"><br>
+    <div class="image-container">
+        <img src="pics/actionHome.png" alt="Action Camera">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Action Camera</button> 
         </a>
-        <?php
-        $categories = [
-            "Action Camera" => "page1.php",
-            "Digital Camera" => "page2.php",
-            "Film Camera" => "page3.php",
-            "Professional Camera" => "page4.php",
-            "Studio and Broadcast" => "page5.php",
-            "Accessories" => "page6.php"
-        ];
-
-        foreach ($categories as $name => $link) {
-            echo "<a href='$link'>$name</a>";
-        }
-        ?>
-    </div>
-    <div class="main">
-        <h1>📸 Welcome to ABC-DB! </h1>
-        <p>Your one-stop shop for all things photography!
-        <br>
-        From cutting-edge cameras to essential accessories like batteries, tripods, and lenses — we’ve got everything you need to capture life’s best moments.
-        <br>
-        Explore our collection of top-tier gear and let your creativity shine through every shot.</p>
-
-        <div class="checkoutBox">
-            <div class="checkoutButton">
-                <form action="">
-                    <h2>Want to Shop?</h2>
-                    <center><button class="button1" >Sign Up</button>
-                    <button class="button2">Sign In</button></center>
-                </form>
-            </div>
-        </div>
+    </div><br>
+    <div class="image-container">
+        <img src="pics/digitalHome.png" alt="Digital Camera">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Digital Camera</button>
+        </a>
+    </div><br>
+    <div class="image-container">
+        <img src="pics/filmHome.png" alt="Film Camera">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Film Camera</button>
+        </a>
+    </div><br>
+    <div class="image-container">
+        <img src="pics/proHome.png" alt="Professional Camera">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Professional Camera</button>
+        </a>
+    </div><br>
+    <div class="image-container">
+        <img src="pics/sbHome.png" alt="Studio and Broadcast">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Studio and Broadcast</button>
+        </a>
+    </div><br>
+    <div class="image-container">
+        <img src="pics/accHome.png" alt="Accessories">
+        <a href="signIn.php" class="image-button">
+            <button>Shop Accessories</button>
+        </a>
     </div>
 
     <footer>
