@@ -82,37 +82,37 @@
 
     <div class="image-container">
         <img src="pics/actionHome.png" alt="Action Camera">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Action Camera</button> 
         </a>
     </div><br>
     <div class="image-container">
         <img src="pics/digitalHome.png" alt="Digital Camera">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Digital Camera</button>
         </a>
     </div><br>
     <div class="image-container">
         <img src="pics/filmHome.png" alt="Film Camera">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Film Camera</button>
         </a>
     </div><br>
     <div class="image-container">
         <img src="pics/proHome.png" alt="Professional Camera">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Professional Camera</button>
         </a>
     </div><br>
     <div class="image-container">
         <img src="pics/sbHome.png" alt="Studio and Broadcast">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Studio and Broadcast</button>
         </a>
     </div><br>
     <div class="image-container">
         <img src="pics/accHome.png" alt="Accessories">
-        <a href="signIn.php" class="image-button">
+        <a href="signUp.php" class="image-button">
             <button>Shop Accessories</button>
         </a>
     </div>

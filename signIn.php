@@ -7,20 +7,24 @@
     <style>
         body {
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
             height: 100vh;
             margin: 0;
             background-color: #5f6c5a;
         }
+        footer { 
+            bottom: 0; 
+            padding: 3px 0; 
+            background-color: #5f6c5a;
+            color: white;
+            text-align: center;
+            position: fixed;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+        }
     </style>
     </head>
 <body>
-    <header>
-
-    </header>
     
 
     <footer>
