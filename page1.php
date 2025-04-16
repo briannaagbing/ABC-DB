@@ -49,7 +49,7 @@
         <i class="bi bi-cart"></i>
         <a href="index.php" class="cartButton">Cart</a>
         <i class="bi bi-person-fill"></i>
-        <a href="cart.php" class="accButton">Account</a>
+        <a href="userAcc.php" class="accButton">Account</a>
     </header>
 
     <div class="sidenav">

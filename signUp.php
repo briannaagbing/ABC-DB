@@ -73,7 +73,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 }
 ?>
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -103,9 +102,28 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     h2 {
       text-align: center;
       color: white;
-      margin-top: 60px;
-      margin-bottom: 40px;
+      
     }
+
+    .signin {
+      transition: transform 0.3s ease, font-size 0.3s ease;
+      display: inline-block; /* needed for transform to apply correctly */
+      font-size: 18px;
+      padding: 5px 10px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-weight: bold;
+      background-color: #5f6c5a;
+      border: solid 2px rgb(255, 255, 255);
+      border-radius: 25px;
+      color: white;
+    }
+
+    .signin:hover {
+      background-color: rgba(255, 255, 255, 0.44);
+      cursor: pointer;
+
+    }
+
     form {
       display: flex;
       flex-direction: column;
@@ -130,10 +148,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
     input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="submit"] {
       width: 96%;
-      padding: 8px;
+      padding: 10px;
       margin: 5px 0 15px 0;
-      border-radius: 9px;
+      border-radius: 10px;
       font-size: 18px;
+      border: 1px solid #ccc;
     }
     input[type="submit"]:hover {
       background-color: #475345;
@@ -147,37 +166,73 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       padding: 10px 20px;
       border-radius: 12px;
     }
+
+    .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 20px;
+        }
+        .back-button {
+        margin-left: 20px;
+        margin-top: 10px;
+        padding: 8px 16px;
+        font-size: 16px;
+        background-color: white;
+        color: #5f6c5a;
+        border: 2px solid #5f6c5a;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .back-button:hover {
+        background-color: #5f6c5a;
+        color: white;
+    }
   </style>
 </head>
 <body>
-  <h2>Wanna Shop? Sign Up!</h2>
-  <form action="signup.php" method="POST" onsubmit="return validateForm()">
-    <fieldset>
-      <legend><strong>User Information</strong></legend>
-      <label>First Name: <input type="text" name="first_name" required></label>
-      <label>Last Name: <input type="text" name="last_name" required></label>
-      <label>Email: <input type="email" name="email" id="email" required></label>
-      <label>Username: <input type="text" name="username" required></label>
-      <label>Password: <input type="password" name="password" required></label>
-      <label>Contact Number: <input type="text" name="contact_number" pattern="\d{11}" required></label>
-      <label>Date of Birth: <input type="date" name="dob" required></label>
-    </fieldset>
+    <header class="top-header">
+        <a href="Home2.php"><button class="back-button">Home</button></a> 
+    </header>
 
-    <br />
+  <div class="container">
+    <h2>Wanna Shop? Sign Up!</h2>
+    <h2>Have an account already?
+      <a href="signIn.php" >
+        <button class="signin">Sign In!</button>
+      </a>
+    </h2>
 
-    <fieldset>
-      <legend><strong>Address Information</strong></legend>
-      <label>Street Address: <input type="text" name="street" required></label>
-      <label>Barangay: <input type="text" name="barangay" required></label>
-      <label>City: <input type="text" name="city" required></label>
-      <label>Province: <input type="text" name="province" required></label>
-      <label>Zip Code: <input type="text" name="zipcode" pattern="\d{4,5}" required></label>
-    </fieldset>
+      <form action="signup.php" method="POST" onsubmit="return validateForm()">
+        <fieldset>
+          <legend><strong>User Information</strong></legend>
+          <label>First Name: <input type="text" name="first_name" required></label>
+          <label>Last Name: <input type="text" name="last_name" required></label>
+          <label>Email: <input type="email" name="email" id="email" required></label>
+          <label>Username: <input type="text" name="username" required></label>
+          <label>Password: <input type="password" name="password" required></label>
+          <label>Contact Number: <input type="text" name="contact_number" pattern="\d{11}" required></label>
+          <label>Date of Birth: <input type="date" name="dob" required></label>
+        </fieldset>
 
-    <br />
-    <input type="submit" value="Sign Up" />
-  </form>
+        <br />
 
+        <fieldset>
+          <legend><strong>Address Information</strong></legend>
+          <label>Street Address: <input type="text" name="street" required></label>
+          <label>Barangay: <input type="text" name="barangay" required></label>
+          <label>City: <input type="text" name="city" required></label>
+          <label>Province: <input type="text" name="province" required></label>
+          <label>Zip Code: <input type="text" name="zipcode" pattern="\d{4,5}" required></label>
+        </fieldset>
+
+        <br />
+        <input type="submit" value="Sign Up" />
+      </form>
+  </div>
   <script>
     function validateForm() {
       const email = document.getElementById("email").value;

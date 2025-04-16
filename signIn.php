@@ -1,74 +1,176 @@
 <?php
-// Assuming you've got the login form and have retrieved $email and $password from POST
+session_start();
 
-// Connect to the database
+$host = "localhost";
+$user = "root";
+$password = "";
+$database = "ABC_DB";
+
 $conn = new mysqli($host, $user, $password, $database);
 if ($conn->connect_error) {
     die("Connection failed: " . $conn->connect_error);
 }
 
-$email = $_POST['email'];
-$password = $_POST['password'];  // Plain password from user input
+// Handle form submission
+if ($_SERVER["REQUEST_METHOD"] == "POST") {
+    $username = $_POST['username'];
+    $raw_password = $_POST['password'];
 
-// Check if the email exists in the database
-$check_sql = "SELECT * FROM UserTable WHERE Email = ?";
-$stmt = $conn->prepare($check_sql);
-$stmt->bind_param("s", $email);
-$stmt->execute();
-$result = $stmt->get_result();
+    $sql = "SELECT * FROM UserTable WHERE Username = ?";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
-if ($result->num_rows > 0) {
-    // Fetch user data
-    $user = $result->fetch_assoc();
-    
-    // Verify the password
-    if (password_verify($password, $user['Password'])) {
-        // Password is correct
-        echo "Login successful!";
+    if ($result->num_rows === 1) {
+        $user = $result->fetch_assoc();
+        if (password_verify($raw_password, $user['Password'])) {
+            $_SESSION['user_id'] = $user['User_ID'];
+            $_SESSION['username'] = $user['Username'];
+            header("Location: page1.php");
+            exit();
+        } else {
+            $error = "Incorrect password.";
+        }
     } else {
-        // Incorrect password
-        echo "Incorrect password.";
+        $error = "Username not found.";
     }
-} else {
-    // Email not found
-    echo "Email not registered.";
 }
-
-$conn->close();
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ABC |DB - Home</title>
+    <title>ABC|DB - Sign In</title>
     <style>
         body {
             font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            height: 100vh;
-            margin: 0;
             background-color: #5f6c5a;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            font-size: 18px;
         }
-        footer { 
-            bottom: 0; 
-            padding: 3px 0; 
+
+        h2 {
+            text-align: center;
+            color: white;
+         }
+
+        .container {
+            background-color: white;
+            width: 30%;
+            margin: 80px auto;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+        }
+
+        .signup {
+            transition: transform 0.3s ease, font-size 0.3s ease;
+            display: inline-block; /* needed for transform to apply correctly */
+            font-size: 18px;
+            padding: 5px 10px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            font-weight: bold;
+            background-color: #5f6c5a;
+            border: solid 2px rgb(255, 255, 255);
+            border-radius: 25px;
+            color: white;
+            }
+
+        .signup:hover {
+            background-color: rgba(255, 255, 255, 0.44);
+            cursor: pointer;
+
+            }
+        label {
+            display: block;
+            margin-bottom: 10px;
+            text-align: left;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 95%;
+            padding: 10px;
+            margin-bottom: 20px;
+            font-size: 18px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            font-size: 18px;
+        }
+
+        input[type="submit"] {
             background-color: #5f6c5a;
             color: white;
-            text-align: center;
-            position: fixed;
-            left: 0;
-            width: 100%;
-            z-index: 1000;
+            border: none;
+            padding: 10px 25px;
+            font-size: 18px;
+            border-radius: 12px;
+            cursor: pointer;
         }
+
+        input[type="submit"]:hover {
+            background-color: #475345;
+        }
+
+        .error {
+            color: red;
+            margin-bottom: 15px;
+        }
+
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 0 20px;
+        }
+        .back-button {
+        margin-left: 20px;
+        margin-top: 10px;
+        padding: 8px 16px;
+        font-size: 16px;
+        background-color: white;
+        color: #5f6c5a;
+        border: 2px solid #5f6c5a;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .back-button:hover {
+        background-color: #5f6c5a;
+        color: white;
+    }
     </style>
 </head>
-
 <body>
-    
+    <header class="top-header">
+        <a href="Home2.php"><button class="back-button">Home</button></a> 
+    </header>
+    <h2>Welcome Back! Sign In!</h2>
+    <h2>Doesn't have an account yet?
+      <a href="signUp.php" >
+        <button class="signup">Sign Up!</button>
+      </a>
+    </h2>
+    <div class="container">
+        
+        <?php if (!empty($error)) echo "<div class='error'>$error</div>"; ?>
 
-    <footer>
-        <p>&copy; 2023 ABC|DB. All rights reserved.</p>
-    </footer>
+        <form method="POST" action="signin.php">
+            <label for="username">Username:</label>
+            <input type="text" name="username" required>
+
+            <label for="password">Password:</label>
+            <input type="password" name="password" required>
+
+            <input type="submit" value="Sign In">
+        </form>
+    </div>
+
 </body>
 </html>
