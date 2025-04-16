@@ -64,7 +64,7 @@ try {
                             <td><?= htmlspecialchars($product['Stock']) ?></td> <!-- Display Stock -->
                             <td><?= htmlspecialchars($product['Category_name']) ?></td>
                             <td>
-                                <a href="editProduct.php?Product_ID=<?= $product['Product_ID'] ?>" class="btn btn-warning btn-sm">Edit</a>
+                                <a href="productEdit.php?Product_ID=<?= $product['Product_ID'] ?>" class="btn btn-warning btn-sm">Edit</a>
                                 <a href="?delete_id=<?= $product['Product_ID'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to delete this product?')">Delete</a>
                             </td>
                         </tr>
