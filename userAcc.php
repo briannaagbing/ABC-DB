@@ -122,6 +122,7 @@ $addr_stmt->close();
 <html>
 <head>
     <title>My Account</title>
+    <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;    
