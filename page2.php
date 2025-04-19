@@ -23,13 +23,11 @@ try {
     if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
         $searchTerm = $_GET['q'] ?? '';
         $searchTerm = "%" . $searchTerm . "%";
-
         $sql .= " AND p.Product_name LIKE :searchTerm";
         $stmt = $pdo->prepare($sql);
         $stmt->bindParam(':category_id', $category_id, PDO::PARAM_INT);
         $stmt->bindParam(':searchTerm', $searchTerm, PDO::PARAM_STR);
     } else {
-        // Standard product list
         $stmt = $pdo->prepare($sql);
         $stmt->bindParam(':category_id', $category_id, PDO::PARAM_INT);
     }
@@ -52,8 +50,6 @@ try {
     }
 }
 ?>
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -63,14 +59,14 @@ try {
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
 </head>
-
 <body>
 <header>
     <form id="searchForm" style="float: right; margin-right: 20px;">
-            <input type="text" id="searchInput" placeholder="Search products..." />
-            <button type="submit"><i class="bi bi-search"></i></button>
-        </form><i class="bi bi-cart"></i>
-    <a href="index.php" class="cartButton"> Cart</a>
+        <input type="text" id="searchInput" placeholder="Search products..." />
+        <button type="submit"><i class="bi bi-search"></i></button>
+    </form>
+    <i class="bi bi-cart"></i>
+    <a href="userCart.php" class="cartButton"> Cart</a>
     <i class="bi bi-person-fill"></i>
     <a href="userAcc.php" class="accButton"> Account</a>
 </header>
@@ -99,18 +95,14 @@ try {
     <div class="container">
         <?php foreach ($products as $p): ?>
             <?php
-            $images = array_filter([
-                $p['Img_1'],
-                $p['Img_2'],
-                $p['Img_3'],
-                $p['Img_4']
-            ]);
+            $images = array_filter([$p['Img_1'], $p['Img_2'], $p['Img_3'], $p['Img_4']]);
             $jsonImages = htmlspecialchars(json_encode($images), ENT_QUOTES, 'UTF-8');
             ?>
-            <div class="card" onclick='openModal(<?php echo $jsonImages; ?>)'>
+            <div class="card" data-images='<?php echo $jsonImages; ?>'>
                 <img src="pics/<?php echo $p['Img_1']; ?>" alt="<?php echo htmlspecialchars($p['Product_name']); ?>">
                 <h3><?php echo htmlspecialchars($p['Product_name']); ?></h3>
                 <p class='price'>Price: ₱<?php echo number_format($p['Price'], 2); ?></p>
+                <button class="add-to-cart" data-product-id="<?php echo $p['Product_ID']; ?>">Add to Cart</button>
             </div>
         <?php endforeach; ?>
     </div>
@@ -160,44 +152,83 @@ try {
     }
 
     closeModalBtn.addEventListener('click', closeTheModal);
-
     window.addEventListener('click', function (event) {
         if (event.target === modal) {
             closeTheModal();
         }
     });
 </script>
+
 <script>
-        document.getElementById("searchForm").addEventListener("submit", function (e) {
-            e.preventDefault();
-            const query = document.getElementById("searchInput").value;
+    document.getElementById("searchForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const query = document.getElementById("searchInput").value;
 
-            fetch(`<?php echo $_SERVER['PHP_SELF']; ?>?fetch=true&q=${encodeURIComponent(query)}`)
-                .then(response => response.json())
-                .then(data => {
-                    const container = document.querySelector(".container");
-                    container.innerHTML = ""; // Clear old results
+        fetch(`<?php echo $_SERVER['PHP_SELF']; ?>?fetch=true&q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                const container = document.querySelector(".container");
+                container.innerHTML = "";
 
-                    data.forEach(product => {
-                        const images = [product.Img_1, product.Img_2, product.Img_3, product.Img_4].filter(Boolean);
-                        const imgJSON = JSON.stringify(images).replace(/"/g, '&quot;');
+                data.forEach(product => {
+                    const images = [product.Img_1, product.Img_2, product.Img_3, product.Img_4].filter(Boolean);
+                    const imgJSON = JSON.stringify(images).replace(/"/g, '&quot;');
 
-                        const card = document.createElement("div");
-                        card.className = "card";
-                        card.setAttribute("onclick", `openModal(${imgJSON})`);
-                        card.innerHTML = `
-                            <img src="pics/${product.Img_1}" alt="${product.Product_name}">
-                            <h3>${product.Product_name}</h3>
-                            <p class='price'>Price: ₱${parseFloat(product.Price).toFixed(2)}</p>
-                        `;
-                        container.appendChild(card);
-                    });
-                })
-                .catch(error => {
-                    console.error("Error:", error);
+                    const card = document.createElement("div");
+                    card.className = "card";
+                    card.setAttribute("data-images", imgJSON);
+                    card.innerHTML = `
+                        <img src="pics/${product.Img_1}" alt="${product.Product_name}">
+                        <h3>${product.Product_name}</h3>
+                        <p class='price'>Price: ₱${parseFloat(product.Price).toFixed(2)}</p>
+                        <button class="add-to-cart" data-product-id="${product.Product_ID}">Add to Cart</button>
+                    `;
+                    container.appendChild(card);
                 });
-        });
-    </script>
 
+                attachListeners();
+            })
+            .catch(error => {
+                console.error("Error:", error);
+            });
+    });
+
+    function attachListeners() {
+        document.querySelectorAll('.add-to-cart').forEach(button => {
+            button.addEventListener('click', function (event) {
+                event.stopPropagation(); // prevent modal open
+                const productId = this.dataset.productId;
+
+                fetch('addToCart.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `product_id=${productId}&quantity=1`
+                })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.message);
+                })
+                .catch(err => {
+                    alert('Error adding to cart.');
+                    console.error(err);
+                });
+            });
+        });
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', function (event) {
+                if (event.target.classList.contains('add-to-cart')) return;
+                const images = JSON.parse(this.dataset.images || '[]');
+                if (images.length > 0) {
+                    openModal(images);
+                }
+            });
+        });
+    }
+
+    attachListeners();
+</script>
 </body>
 </html>
