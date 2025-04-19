@@ -26,52 +26,66 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $province = $_POST['province'];
     $zipcode = $_POST['zipcode'];
 
-    // Check if user already exists
-    $check_sql = "SELECT * FROM UserTable WHERE Email = ? OR Username = ?";
+    // Check for duplicates
+    $check_sql = "SELECT * FROM UserTable WHERE Email = ? OR Username = ? OR Contact_number = ?";
     $stmt = $conn->prepare($check_sql);
-    $stmt->bind_param("ss", $email, $username);
+    $stmt->bind_param("sss", $email, $username, $contact);
     $stmt->execute();
     $result = $stmt->get_result();
 
     if ($result->num_rows > 0) {
-        echo "<script>alert('Email or Username already exists. Please try again.'); window.history.back();</script>";
-    } else {
-        // Generate random IDs
-        $user_id = rand(10000, 99999);
-        $address_id = rand(10000, 99999);
+        $duplicate_fields = [];
 
-        // Hash the password
-        $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
-
-        // Insert into UserTable
-        $insert_user = "INSERT INTO UserTable (User_ID, First_name, Last_name, Email, Password, Username, Contact_number, Date_of_birth)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        $user_stmt = $conn->prepare($insert_user);
-        $user_stmt->bind_param("isssssis", $user_id, $first, $last, $email, $hashed_password, $username, $contact, $dob);
-
-        if ($user_stmt->execute()) {
-            // Insert into AddressTable
-            $insert_address = "INSERT INTO AddressTable (Address_ID, User_ID, Street_Address, Barangay, City, Province, Zip_code)
-                               VALUES (?, ?, ?, ?, ?, ?, ?)";
-            $addr_stmt = $conn->prepare($insert_address);
-            $addr_stmt->bind_param("iissssi", $address_id, $user_id, $street, $barangay, $city, $province, $zipcode);
-
-            if ($addr_stmt->execute()) {
-                // Success! Redirect
-                header("Location: page1.php");
-                exit();
-            } else {
-                echo "User saved but failed to insert address: " . $addr_stmt->error;
-            }
-        } else {
-            echo "Failed to insert user: " . $user_stmt->error;
+        while ($row = $result->fetch_assoc()) {
+            if ($row['Email'] === $email) $duplicate_fields[] = "Email";
+            if ($row['Username'] === $username) $duplicate_fields[] = "Username";
+            if ($row['Contact_number'] === $contact) $duplicate_fields[] = "Contact Number";
         }
+
+        $field_list = implode(", ", $duplicate_fields);
+        echo "<script>alert('$field_list already exists. Please use different information.'); window.history.back();</script>";
+        exit();
+    }
+
+    // Generate random IDs
+    $user_id = rand(10000, 99999);
+    $address_id = rand(10000, 99999);
+
+    // Hash the password
+    $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
+
+    // Insert into UserTable
+    $insert_user = "INSERT INTO UserTable (User_ID, First_name, Last_name, Email, Password, Username, Contact_number, Date_of_birth)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    $user_stmt = $conn->prepare($insert_user);
+    $user_stmt->bind_param("isssssis", $user_id, $first, $last, $email, $hashed_password, $username, $contact, $dob);
+
+    if ($user_stmt->execute()) {
+        // Insert into AddressTable
+        $insert_address = "INSERT INTO AddressTable (Address_ID, User_ID, Street_Address, Barangay, City, Province, Zip_code)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)";
+        $addr_stmt = $conn->prepare($insert_address);
+        $addr_stmt->bind_param("iissssi", $address_id, $user_id, $street, $barangay, $city, $province, $zipcode);
+
+        if ($addr_stmt->execute()) {
+            // Auto login after successful registration
+            session_start();
+            $_SESSION['user_id'] = $user_id;
+            $_SESSION['username'] = $username;
+            header("Location: page1.php");
+            exit();
+        } else {
+            echo "User saved but failed to insert address: " . $addr_stmt->error;
+        }
+    } else {
+        echo "Failed to insert user: " . $user_stmt->error;
     }
 
     $conn->close();
     exit();
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">

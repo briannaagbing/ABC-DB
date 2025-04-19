@@ -2,67 +2,71 @@
 session_start();
 
 $host = "localhost";
+$db = "ABC_DB";
 $user = "root";
-$password = "";
-$database = "ABC_DB";
+$pass = "";
 
-$conn = new mysqli($host, $user, $password, $database);
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+if (!isset($_SESSION['login_attempts'])) {
+    $_SESSION['login_attempts'] = 0;
 }
 
-$error = "";
+if ($_SESSION['login_attempts'] >= 10) {
+    die("Too many failed attempts. Please try again later.");
+}
 
-// Handle form submission
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $username = $_POST['username'];
-    $raw_password = $_POST['password'];
+try {
+    $pdo = new PDO("mysql:host=$host;dbname=$db", $user, $pass);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-    // Check Admins first
-    $sql_admin = "SELECT * FROM AdminTable WHERE Admin_username = ?";
-    $stmt_admin = $conn->prepare($sql_admin);
-    $stmt_admin->bind_param("s", $username);
-    $stmt_admin->execute();
-    $result_admin = $stmt_admin->get_result();
+    $error = "";
 
-    if ($result_admin->num_rows === 1) {
-        $admin = $result_admin->fetch_assoc();
+    if ($_SERVER["REQUEST_METHOD"] == "POST") {
+        $username = $_POST['username'];
+        $raw_password = $_POST['password'];
 
-        // TEMPORARY: plain text comparison for admin
-        if ($raw_password === $admin['Admin_password']) {
-            echo "Admin login successful!";
-            $_SESSION['admin_id'] = $admin['Admin_ID'];
-            $_SESSION['admin_username'] = $admin['Admin_username'];
-            header("Location: adminHome.php");
-            exit();
-        } else {
-            $error = "Incorrect password.";
-        }
-    } else {
-        // If not an admin, check UserTable
-        $sql_user = "SELECT * FROM UserTable WHERE Username = ?";
-        $stmt_user = $conn->prepare($sql_user);
-        $stmt_user->bind_param("s", $username);
-        $stmt_user->execute();
-        $result_user = $stmt_user->get_result();
+        // Check AdminTable
+        $stmt = $pdo->prepare("SELECT * FROM AdminTable WHERE Admin_username = ?");
+        $stmt->execute([$username]);
 
-        if ($result_user->num_rows === 1) {
-            $user = $result_user->fetch_assoc();
-            if (password_verify($raw_password, $user['Password'])) {
-                $_SESSION['user_id'] = $user['User_ID'];
-                $_SESSION['username'] = $user['Username'];
-                header("Location: page1.php");
+        if ($stmt->rowCount() === 1) {
+            $admin = $stmt->fetch();
+            if ($raw_password === $admin['Admin_password']) {
+                $_SESSION['admin_id'] = $admin['Admin_ID'];
+                $_SESSION['admin_username'] = $admin['Admin_username'];
+                $_SESSION['login_attempts'] = 0;
+                header("Location: adminHome.php");
                 exit();
             } else {
-                $error = "Incorrect password.";
+                $error = "Incorrect admin password.";
             }
         } else {
-            $error = "Username not found.";
-        }
-    }
-}
+            // Check UserTable
+            $stmt = $pdo->prepare("SELECT * FROM UserTable WHERE Username = ?");
+            $stmt->execute([$username]);
 
+            if ($stmt->rowCount() === 1) {
+                $user = $stmt->fetch();
+                if (password_verify($raw_password, $user['Password'])) {
+                    $_SESSION['user_id'] = $user['User_ID'];
+                    $_SESSION['username'] = $user['Username'];
+                    $_SESSION['login_attempts'] = 0;
+                    header("Location: page1.php");
+                    exit();
+                } else {
+                    $error = "Incorrect password.";
+                }
+            } else {
+                $error = "Username not found.";
+            }
+        }
+
+        $_SESSION['login_attempts']++;
+    }
+} catch (PDOException $e) {
+    $error = "Database error: " . $e->getMessage();
+}
 ?>
+
 
 
 <!DOCTYPE html>

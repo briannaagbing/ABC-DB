@@ -1,10 +1,25 @@
 <?php
 session_start();
+
 if (!isset($_SESSION['admin_id'])) {
     header("Location: signIn.php");
     exit();
 }
+
+$host = "localhost";
+$username = "root";
+$password = "";
+$database = "ABC_DB";
+
+try {
+    $pdo = new PDO("mysql:host=$host;dbname=$database;charset=utf8mb4", $username, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    // Now $pdo is ready for queries
+} catch (PDOException $e) {
+    die("Database connection failed: " . $e->getMessage());
+}
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
