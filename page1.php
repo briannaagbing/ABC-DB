@@ -1,4 +1,5 @@
 <?php
+session_start();
     // Database credentials
     $host = "localhost";
     $username = "root";
@@ -29,9 +30,40 @@
         $products[] = $row;
     }
 
+    if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
+    $conn = new mysqli($host, $username, $password, $database);
+    if ($conn->connect_error) {
+        die(json_encode(["error" => "Connection failed"]));
+    }
+
+    $category_id = 1;
+    $searchTerm = $_GET['q'] ?? '';
+    $searchTerm = "%" . $conn->real_escape_string($searchTerm) . "%";
+
+    $sql = "SELECT p.Product_ID, p.Product_name, p.Price, i.Img_1, i.Img_2, i.Img_3, i.Img_4
+            FROM ProductTable p
+            LEFT JOIN ImageTable i ON p.Product_ID = i.Product_ID
+            WHERE p.Category_ID = ? AND p.Product_name LIKE ?";
+
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("is", $category_id, $searchTerm);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    $products = [];
+    while ($row = $result->fetch_assoc()) {
+        $products[] = $row;
+    }
+
     $stmt->close();
     $conn->close();
+
+    header('Content-Type: application/json');
+    echo json_encode($products);
+    exit;
+}
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -41,16 +73,20 @@
     <link rel="stylesheet" href="css/pages.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    
 </head>
+
 
 <body>
     <header>
-        <i class="bi bi-cart"></i>
-        <a href="index.php" class="cartButton">Cart</a>
+        <form id="searchForm" style="float: right; margin-right: 20px;">
+                <input type="text" id="searchInput" placeholder="Search products..." />
+                <button type="submit"><i class="bi bi-search"></i></button>
+            </form><i class="bi bi-cart"></i>
+        <a href="index.php" class="cartButton"> Cart</a>
         <i class="bi bi-person-fill"></i>
-        <a href="userAcc.php" class="accButton">Account</a>
+        <a href="userAcc.php" class="accButton"> Account</a>
     </header>
+
 
     <div class="sidenav">
         <a href="Home2.php">
@@ -142,6 +178,37 @@
             if (event.target === modal) {
                 closeTheModal();
             }
+        });
+    </script>
+    <script>
+        document.getElementById("searchForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            const query = document.getElementById("searchInput").value;
+
+            fetch(`<?php echo $_SERVER['PHP_SELF']; ?>?fetch=true&q=${encodeURIComponent(query)}`)
+                .then(response => response.json())
+                .then(data => {
+                    const container = document.querySelector(".container");
+                    container.innerHTML = ""; // Clear old results
+
+                    data.forEach(product => {
+                        const images = [product.Img_1, product.Img_2, product.Img_3, product.Img_4].filter(Boolean);
+                        const imgJSON = JSON.stringify(images).replace(/"/g, '&quot;');
+
+                        const card = document.createElement("div");
+                        card.className = "card";
+                        card.setAttribute("onclick", `openModal(${imgJSON})`);
+                        card.innerHTML = `
+                            <img src="pics/${product.Img_1}" alt="${product.Product_name}">
+                            <h3>${product.Product_name}</h3>
+                            <p class='price'>Price: ₱${parseFloat(product.Price).toFixed(2)}</p>
+                        `;
+                        container.appendChild(card);
+                    });
+                })
+                .catch(error => {
+                    console.error("Error:", error);
+                });
         });
     </script>
 
