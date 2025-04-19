@@ -1,69 +1,58 @@
 <?php
 session_start();
-    // Database credentials
-    $host = "localhost";
-    $username = "root";
-    $password = "";
-    $database = "ABC_DB";
 
-    // Create connection
-    $conn = new mysqli($host, $username, $password, $database);
-    if ($conn->connect_error) {
-        die("Connection failed: " . $conn->connect_error);
-    }
+// Database credentials
+$host = "localhost";
+$username = "root";
+$password = "";
+$database = "ABC_DB";
 
-    // Query to get products and their images for Category_ID = 1
+try {
+    $pdo = new PDO("mysql:host=$host;dbname=$database;charset=utf8mb4", $username, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
     $category_id = 3;
+
+    // Base query
     $sql = "SELECT p.Product_ID, p.Product_name, p.Price, i.Img_1, i.Img_2, i.Img_3, i.Img_4
             FROM ProductTable p
             LEFT JOIN ImageTable i ON p.Product_ID = i.Product_ID
-            WHERE p.Category_ID = ?
-            ";
+            WHERE p.Category_ID = :category_id";
 
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("i", $category_id);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    $products = [];
+    // AJAX Search
+    if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
+        $searchTerm = $_GET['q'] ?? '';
+        $searchTerm = "%" . $searchTerm . "%";
 
-    while ($row = $result->fetch_assoc()) {
-        $products[] = $row;
+        $sql .= " AND p.Product_name LIKE :searchTerm";
+        $stmt = $pdo->prepare($sql);
+        $stmt->bindParam(':category_id', $category_id, PDO::PARAM_INT);
+        $stmt->bindParam(':searchTerm', $searchTerm, PDO::PARAM_STR);
+    } else {
+        // Standard product list
+        $stmt = $pdo->prepare($sql);
+        $stmt->bindParam(':category_id', $category_id, PDO::PARAM_INT);
     }
 
+    $stmt->execute();
+    $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
     if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
-        $conn = new mysqli($host, $username, $password, $database);
-        if ($conn->connect_error) {
-            die(json_encode(["error" => "Connection failed"]));
-        }
-    
-        $category_id = 3;
-        $searchTerm = $_GET['q'] ?? '';
-        $searchTerm = "%" . $conn->real_escape_string($searchTerm) . "%";
-    
-        $sql = "SELECT p.Product_ID, p.Product_name, p.Price, i.Img_1, i.Img_2, i.Img_3, i.Img_4
-                FROM ProductTable p
-                LEFT JOIN ImageTable i ON p.Product_ID = i.Product_ID
-                WHERE p.Category_ID = ? AND p.Product_name LIKE ?";
-    
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("is", $category_id, $searchTerm);
-        $stmt->execute();
-        $result = $stmt->get_result();
-    
-        $products = [];
-        while ($row = $result->fetch_assoc()) {
-            $products[] = $row;
-        }
-    
-        $stmt->close();
-        $conn->close();
-    
         header('Content-Type: application/json');
         echo json_encode($products);
         exit;
     }
-    
+
+} catch (PDOException $e) {
+    if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
+        echo json_encode(["error" => "Connection failed"]);
+        exit;
+    } else {
+        die("Connection failed: " . $e->getMessage());
+    }
+}
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
