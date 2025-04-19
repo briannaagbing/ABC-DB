@@ -6,6 +6,7 @@ $db = "ABC_DB";
 $user = "root";
 $pass = "";
 
+
 if (!isset($_SESSION['login_attempts'])) {
     $_SESSION['login_attempts'] = 0;
 }

@@ -72,7 +72,7 @@ try {
                 <input type="text" id="searchInput" placeholder="Search products..." />
                 <button type="submit"><i class="bi bi-search"></i></button>
             </form><i class="bi bi-cart"></i>
-        <a href="index.php" class="cartButton"> Cart</a>
+        <a href="userCart.php" class="cartButton"> Cart</a>
         <i class="bi bi-person-fill"></i>
         <a href="userAcc.php" class="accButton"> Account</a>
     </header>
@@ -110,11 +110,14 @@ try {
                 ]);
                 $jsonImages = htmlspecialchars(json_encode($images), ENT_QUOTES, 'UTF-8');
                 ?>
-                <div class="card" onclick='openModal(<?php echo $jsonImages; ?>)'>
+                <div class="card" data-images='<?php echo json_encode($images); ?>'>
                     <img src="pics/<?php echo $p['Img_1']; ?>" alt="<?php echo htmlspecialchars($p['Product_name']); ?>">
                     <h3><?php echo htmlspecialchars($p['Product_name']); ?></h3>
                     <p class='price'>Price: ₱<?php echo number_format($p['Price'], 2); ?></p>
+                    <button class="add-to-cart" data-product-id="<?php echo $p['Product_ID']; ?>">Add to Cart</button>
                 </div>
+
+
             <?php endforeach; ?>
         </div>
     </div>
@@ -125,7 +128,7 @@ try {
         <img id="carouselImage" src="" alt="Carousel Image">
         <div id="carousel-controls">
             <button onclick="prevImage()">Prev</button>
-            <button onclick="nextImage()">Next</button>
+            <button onclick="nextImage()">Next</button> 
         </div>
     </div>
 
@@ -201,6 +204,44 @@ try {
                 });
         });
     </script>
+    <script>
+        document.querySelectorAll('.add-to-cart').forEach(button => {
+            button.addEventListener('click', function () {
+                const productId = this.dataset.productId;
+
+                fetch('addToCart.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `product_id=${productId}&quantity=1`
+                })
+                .then(res => res.json())
+                .then(data => {
+                    alert(data.message);
+                })
+                .catch(err => {
+                    alert('Error adding to cart.');
+                    console.error(err);
+                });
+            });
+        });
+    </script>
+    <script>
+    document.querySelectorAll('.card').forEach(card => {
+        card.addEventListener('click', function (event) {
+            // Prevent click if Add to Cart button was clicked
+            if (event.target.classList.contains('add-to-cart')) return;
+
+            const images = JSON.parse(this.dataset.images || '[]');
+            if (images.length > 0) {
+                openModal(images);
+            }
+        });
+    });
+</script>
+
+
 
 </body>
 </html>
