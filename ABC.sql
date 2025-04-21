@@ -125,7 +125,7 @@ INSERT INTO CategoryTable VALUES
 (5, 'Studio and Broadcast Cameras'),
 (6, 'Accessories');
 
-ALTER TABLE ProductTable ADD COLUMN Stock INT NOT NULL DEFAULT 5;
+ALTER TABLE ProductTable ADD Stock INT NOT NULL DEFAULT 5;
 SELECT* FROM ProductTable;
 ALTER TABLE ProductTable
 DROP COLUMN Stock;
