@@ -84,6 +84,8 @@ $conn = null;
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Reports</title>
+    <link rel="icon" type="image/png" href="pics/whitelogo.png">
+    <link rel="stylesheet" href="css/pages.css">
 </head>
 <body>
     <h1>Sales Reports</h1>
