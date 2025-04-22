@@ -71,7 +71,8 @@ try {
         <form id="searchForm" style="float: right; margin-right: 20px;">
                 <input type="text" id="searchInput" placeholder="Search products..." />
                 <button type="submit"><i class="bi bi-search"></i></button>
-            </form><i class="bi bi-cart"></i>
+        </form>
+        <i class="bi bi-cart"></i>
         <a href="userCart.php" class="cartButton"> Cart</a>
         <i class="bi bi-person-fill"></i>
         <a href="userAcc.php" class="accButton"> Account</a>
@@ -113,7 +114,7 @@ try {
                 <div class="card" data-images='<?php echo json_encode($images); ?>'>
                     <img src="pics/<?php echo $p['Img_1']; ?>" alt="<?php echo htmlspecialchars($p['Product_name']); ?>">
                     <h3><?php echo htmlspecialchars($p['Product_name']); ?></h3>
-                    <p class='price'>Price: ₱<?php echo number_format($p['Price'], 2); ?></p>
+                    <p class='price'>₱<?php echo number_format($p['Price'], 2); ?></p>
                     <button class="add-to-cart" data-product-id="<?php echo $p['Product_ID']; ?>">Add to Cart</button>
                 </div>
 

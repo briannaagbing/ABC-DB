@@ -5,11 +5,10 @@ body {
     font-size: 18px;
 }
     footer, header {
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         text-align: center;
         padding: 30px 0;
-        position: fixed;
         left: 0;
         width: 100%;
         z-index: 1000;
@@ -18,12 +17,11 @@ body {
     
     footer { bottom: 0; padding: 3px 0; } 
 
-    /* input[type="text"] {
-        width: 100%;
-        padding: 10px;
+     input[type="text"] {
+        padding: 2px 8px;
         border: 1px solid #ddd;
         border-radius: 5px;
-        font-size: 16px;
+        font-size: 11px;
     }
     input[type="text"]:focus {
         border-color: #5f6c5a;
@@ -31,15 +29,15 @@ body {
     }
     input[type="submit"]{
         padding: 10px 15px;
-        background-color: #5f6c5a;
-        color: white;
+        color: #2d2d2d;
         border: none;
         border-radius: 5px;
         cursor: pointer;
     }
     input[type="submit"]:hover {
         background-color: #475243;
-    } */
+        cursor: pointer;
+    } 
     
     .sidenav {
         position: fixed;
@@ -47,7 +45,7 @@ body {
         left: 0;
         height: 100vh;
         width: 180px;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         padding-top: 50px;
         overflow-x: hidden;
         z-index: 2000;
@@ -124,7 +122,7 @@ body {
         margin: 0 10px;
         cursor: pointer;
         border: none;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         border-radius: 5px;
     }
@@ -154,7 +152,7 @@ body {
     }
     
     .add-to-cart {
-        background-color: #1a73e8;         /* Nice blue tone */
+        background-color: #2d2d2d;         /* Nice blue tone */
         color: #fff;
         border: none;
         padding: 10px 20px;
@@ -168,12 +166,28 @@ body {
     }
     
     .add-to-cart:hover {
-        background-color: #155ab6;
+        background-color: #2d2d2d;
         transform: translateY(-2px);
     }
     
     .add-to-cart:active {
-        background-color: #0d47a1;
+        background-color: #2d2d2d;
         transform: scale(0.98);
     }
-    
+    .cartButton, .accButton {
+        background-color: #2d2d2d;
+        color: white;
+        border: none;
+        font-weight: bold;
+        padding: 10px 20px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+    }
+    .cartButton:hover, .accButton:hover {
+        background-color: #ffffff8d;
+    }
+    .cartButton:active, .accButton:active {
+        background-color: #ffffff8d;
+        transform: scale(0.98);
+    }

@@ -101,7 +101,7 @@ try {
             <div class="card" data-images='<?php echo $jsonImages; ?>'>
                 <img src="pics/<?php echo $p['Img_1']; ?>" alt="<?php echo htmlspecialchars($p['Product_name']); ?>">
                 <h3><?php echo htmlspecialchars($p['Product_name']); ?></h3>
-                <p class='price'>Price: ₱<?php echo number_format($p['Price'], 2); ?></p>
+                <p class='price'>₱<?php echo number_format($p['Price'], 2); ?></p>
                 <button class="add-to-cart" data-product-id="<?php echo $p['Product_ID']; ?>">Add to Cart</button>
             </div>
         <?php endforeach; ?>
