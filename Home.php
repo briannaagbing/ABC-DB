@@ -19,7 +19,7 @@
     header {
         width: 100%;
         padding: 30px 0;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         text-align: center;
     }
@@ -63,7 +63,7 @@
         padding: 10px 20px;
         font-size: 20px;
         color: #fff;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         border: none;
         border-radius: 50px;
         cursor: pointer;
@@ -74,13 +74,13 @@
     }
 
     .button:hover {
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
     }
 
     footer {
         width: 100%;
         padding: 3px 0;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         text-align: center;
         font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;

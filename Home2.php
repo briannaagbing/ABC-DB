@@ -20,17 +20,16 @@
         header {
         width: 100%;
         padding: 30px 0;
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         text-align: center;
         }
 
         footer {
-        background-color: #5f6c5a;
+        background-color: #2d2d2d;
         color: white;
         text-align: center;
         padding: 3px;
-        position: fixed;
         bottom: 0;
         width: 100%;
         }
@@ -62,9 +61,10 @@
             top: 50%;
             transform: translate(-50%, -50%);
             padding: 15px 40px;
+            
             font-size: 25px;
             font-weight: bold;
-            background-color: #5f6c5a;
+            background-color: #2d2d2d;
             color: white;
             border: none;
             border-radius: 30px;
