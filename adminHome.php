@@ -35,14 +35,14 @@ try {
         }
 
         h1 {
-            color: #5f6c5a;
+            color: #2e2e2e;
         }
 
         .button {
             margin: 20px;
             padding: 15px 40px;
             font-size: 20px;
-            background-color: #5f6c5a;
+            background-color: #2e2e2e;
             color: white;
             border: none;
             border-radius: 10px;
@@ -50,7 +50,7 @@ try {
         }
 
         .button:hover {
-            background-color: #4a5946;
+            background-color:rgba(69, 69, 69, 0.58);
         }
     </style>
 </head>

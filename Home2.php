@@ -20,13 +20,13 @@
         header {
         width: 100%;
         padding: 30px 0;
-        background-color: #2d2d2d;
+        background-color: #2e2e2e;
         color: white;
         text-align: center;
         }
 
         footer {
-        background-color: #2d2d2d;
+        background-color: #2e2e2e;
         color: white;
         text-align: center;
         padding: 3px;
@@ -64,7 +64,7 @@
             
             font-size: 25px;
             font-weight: bold;
-            background-color: #2d2d2d;
+            background-color: #2e2e2e;
             color: white;
             border: none;
             border-radius: 30px;
