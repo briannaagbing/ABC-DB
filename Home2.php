@@ -85,12 +85,12 @@
 <header></header>
 
     <?php 
-    $link1 = isset($_SESSION['user_id']) ? 'page1.php' : 'signUp.php';
-    $link2 = isset($_SESSION['user_id']) ? 'page2.php' : 'signUp.php';
-    $link3 = isset($_SESSION['user_id']) ? 'page3.php' : 'signUp.php';
-    $link4 = isset($_SESSION['user_id']) ? 'page4.php' : 'signUp.php';
-    $link5 = isset($_SESSION['user_id']) ? 'page5.php' : 'signUp.php';
-    $link6 = isset($_SESSION['user_id']) ? 'page6.php' : 'signUp.php';
+    $link1 = isset($_SESSION['user_id']) ? 'page1.php' : 'signIn.php';
+    $link2 = isset($_SESSION['user_id']) ? 'page2.php' : 'signIn.php';
+    $link3 = isset($_SESSION['user_id']) ? 'page3.php' : 'signIn.php';
+    $link4 = isset($_SESSION['user_id']) ? 'page4.php' : 'signIn.php';
+    $link5 = isset($_SESSION['user_id']) ? 'page5.php' : 'signIn.php';
+    $link6 = isset($_SESSION['user_id']) ? 'page6.php' : 'signIn.php';
     ?>
 
         <div class="image-container">

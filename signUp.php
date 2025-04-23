@@ -4,87 +4,105 @@ $user = "root";
 $password = "";
 $database = "ABC_DB";
 
-$conn = new mysqli($host, $user, $password, $database);
-if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
-}
+try {
+    $pdo = new PDO("mysql:host=$host;dbname=$database", $user, $password);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-// Check if the form is submitted
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    // Get and sanitize inputs
-    $first = $_POST['first_name'];
-    $last = $_POST['last_name'];
-    $email = $_POST['email'];
-    $username = $_POST['username'];
-    $raw_password = $_POST['password'];
-    $contact = $_POST['contact_number'];
-    $dob = $_POST['dob'];
+    if ($_SERVER["REQUEST_METHOD"] == "POST") {
+        // Get and sanitize inputs
+        $first = $_POST['first_name'];
+        $last = $_POST['last_name'];
+        $email = $_POST['email'];
+        $username = $_POST['username'];
+        $raw_password = $_POST['password'];
+        $contact = $_POST['contact_number'];
+        $dob = $_POST['dob'];
 
-    $street = $_POST['street'];
-    $barangay = $_POST['barangay'];
-    $city = $_POST['city'];
-    $province = $_POST['province'];
-    $zipcode = $_POST['zipcode'];
+        $street = $_POST['street'];
+        $barangay = $_POST['barangay'];
+        $city = $_POST['city'];
+        $province = $_POST['province'];
+        $zipcode = $_POST['zipcode'];
 
-    // Check for duplicates
-    $check_sql = "SELECT * FROM UserTable WHERE Email = ? OR Username = ? OR Contact_number = ?";
-    $stmt = $conn->prepare($check_sql);
-    $stmt->bind_param("sss", $email, $username, $contact);
-    $stmt->execute();
-    $result = $stmt->get_result();
+        // Check for duplicates
+        $check_sql = "SELECT * FROM UserTable WHERE Email = :email OR Username = :username OR Contact_number = :contact";
+        $stmt = $pdo->prepare($check_sql);
+        $stmt->execute([
+            ':email' => $email,
+            ':username' => $username,
+            ':contact' => $contact
+        ]);
+        $duplicates = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    if ($result->num_rows > 0) {
-        $duplicate_fields = [];
+        if ($duplicates) {
+            $duplicate_fields = [];
+            foreach ($duplicates as $row) {
+                if ($row['Email'] === $email) $duplicate_fields[] = "Email";
+                if ($row['Username'] === $username) $duplicate_fields[] = "Username";
+                if ($row['Contact_number'] === $contact) $duplicate_fields[] = "Contact Number";
+            }
 
-        while ($row = $result->fetch_assoc()) {
-            if ($row['Email'] === $email) $duplicate_fields[] = "Email";
-            if ($row['Username'] === $username) $duplicate_fields[] = "Username";
-            if ($row['Contact_number'] === $contact) $duplicate_fields[] = "Contact Number";
-        }
-
-        $field_list = implode(", ", $duplicate_fields);
-        echo "<script>alert('$field_list already exists. Please use different information.'); window.history.back();</script>";
-        exit();
-    }
-
-    // Generate random IDs
-    $user_id = rand(10000, 99999);
-    $address_id = rand(10000, 99999);
-
-    // Hash the password
-    $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
-
-    // Insert into UserTable
-    $insert_user = "INSERT INTO UserTable (User_ID, First_name, Last_name, Email, Password, Username, Contact_number, Date_of_birth)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-    $user_stmt = $conn->prepare($insert_user);
-    $user_stmt->bind_param("isssssis", $user_id, $first, $last, $email, $hashed_password, $username, $contact, $dob);
-
-    if ($user_stmt->execute()) {
-        // Insert into AddressTable
-        $insert_address = "INSERT INTO AddressTable (Address_ID, User_ID, Street_Address, Barangay, City, Province, Zip_code)
-                           VALUES (?, ?, ?, ?, ?, ?, ?)";
-        $addr_stmt = $conn->prepare($insert_address);
-        $addr_stmt->bind_param("iissssi", $address_id, $user_id, $street, $barangay, $city, $province, $zipcode);
-
-        if ($addr_stmt->execute()) {
-            // Auto login after successful registration
-            session_start();
-            $_SESSION['user_id'] = $user_id;
-            $_SESSION['username'] = $username;
-            header("Location: page1.php");
+            $field_list = implode(", ", $duplicate_fields);
+            echo "<script>alert('$field_list already exists. Please use different information.'); window.history.back();</script>";
             exit();
-        } else {
-            echo "User saved but failed to insert address: " . $addr_stmt->error;
         }
-    } else {
-        echo "Failed to insert user: " . $user_stmt->error;
+
+        // Generate random IDs
+        $user_id = rand(10000, 99999);
+        $address_id = rand(10000, 99999);
+
+        // Hash the password
+        $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
+
+        // Insert into UserTable
+        $insert_user = "INSERT INTO UserTable (User_ID, First_name, Last_name, Email, Password, Username, Contact_number, Date_of_birth)
+                        VALUES (:user_id, :first, :last, :email, :password, :username, :contact, :dob)";
+        $user_stmt = $pdo->prepare($insert_user);
+        $user_inserted = $user_stmt->execute([
+            ':user_id' => $user_id,
+            ':first' => $first,
+            ':last' => $last,
+            ':email' => $email,
+            ':password' => $hashed_password,
+            ':username' => $username,
+            ':contact' => $contact,
+            ':dob' => $dob
+        ]);
+
+        if ($user_inserted) {
+            // Insert into AddressTable
+            $insert_address = "INSERT INTO AddressTable (Address_ID, User_ID, Street_Address, Barangay, City, Province, Zip_code)
+                               VALUES (:address_id, :user_id, :street, :barangay, :city, :province, :zipcode)";
+            $addr_stmt = $pdo->prepare($insert_address);
+            $address_inserted = $addr_stmt->execute([
+                ':address_id' => $address_id,
+                ':user_id' => $user_id,
+                ':street' => $street,
+                ':barangay' => $barangay,
+                ':city' => $city,
+                ':province' => $province,
+                ':zipcode' => $zipcode
+            ]);
+
+            if ($address_inserted) {
+                session_start();
+                $_SESSION['user_id'] = $user_id;
+                $_SESSION['username'] = $username;
+                header("Location: page1.php");
+                exit();
+            } else {
+                echo "User saved but failed to insert address.";
+            }
+        } else {
+            echo "Failed to insert user.";
+        }
     }
 
-    $conn->close();
-    exit();
+} catch (PDOException $e) {
+    die("Connection failed: " . $e->getMessage());
 }
 ?>
+
 
 
 <!DOCTYPE html>
@@ -99,8 +117,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       height: 100vh;
       margin: 0;
-      background-color: #5f6c5a;
-      font-size: 18px;
+      background-color: #2e2e2e;
+      font-size: 16px;
       padding-bottom: 50px;
     }
     footer {
@@ -124,17 +142,17 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       transition: transform 0.3s ease, font-size 0.3s ease;
       display: inline-block; /* needed for transform to apply correctly */
       font-size: 18px;
-      padding: 5px 10px;
+      padding: 3px 10px;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       font-weight: bold;
-      background-color: #5f6c5a;
+      background-color: #2e2e2e;
       border: solid 2px rgb(255, 255, 255);
       border-radius: 25px;
       color: white;
     }
 
     .signin:hover {
-      background-color: rgba(255, 255, 255, 0.44);
+      background-color: rgba(130, 130, 130, 0.69);
       cursor: pointer;
 
     }
@@ -151,7 +169,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       margin: 0 auto;
     }
     fieldset {
-      border: 2px solid #5f6c5a;
+      border: 2px solid #2e2e2e;
       border-radius: 14px;
       padding: 15px;
       width: 80%;
@@ -170,10 +188,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
       border: 1px solid #ccc;
     }
     input[type="submit"]:hover {
-      background-color: #475345;
+      background-color: rgba(130, 130, 130, 0.69);
     }
     input[type="submit"] {
-      background-color: #5f6c5a;
+      background-color: #2e2e2e;
       color: white;
       border: none;
       cursor: pointer;
@@ -195,15 +213,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         padding: 8px 16px;
         font-size: 16px;
         background-color: white;
-        color: #5f6c5a;
-        border: 2px solid #5f6c5a;
+        color: #2e2e2e;
+        border: 2px solid #2e2e2e;
         border-radius: 10px;
         cursor: pointer;
         font-weight: bold;
         transition: background-color 0.2s, color 0.2s;
     }
     .back-button:hover {
-        background-color: #5f6c5a;
+        background-color: rgba(130, 130, 130, 0.69);
         color: white;
     }
   </style>
