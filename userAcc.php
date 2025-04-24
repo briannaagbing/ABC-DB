@@ -126,7 +126,7 @@ $addr_stmt->close();
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;    
-            background-color: #5f6c5a;
+            background-color: #2e2e2e;
             padding: 40px;
             font-size: 18px;
         }
