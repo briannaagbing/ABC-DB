@@ -1,8 +1,7 @@
 <?php
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
-// ***** REMOVE or disable these lines for production! *****
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+// error_reporting(E_ALL);
+// ini_set('display_errors', 1);
 // ***************************************************************
 
 session_start();
@@ -30,122 +29,35 @@ try {
     ]);
 } catch (PDOException $e) {
     $dbError = "Database Connection failed: " . $e->getMessage();
-    die("<div class='alert alert-danger m-3'>".$dbError."</div>"); // Stop if DB connection fails
+    // Allow page load but show error
 }
 
 // Initialize variables
 $editing = false;
-$editUser = [
-    'User_ID' => null, 'First_name' => '', 'Last_name' => '', 'Email' => '', 'Username' => '',
-    'Contact_number' => '', 'Date_of_birth' => '',
-    'Street_Address' => '', 'Barangay' => '', 'City' => '', 'Province' => '', 'Zip_code' => ''
-];
+$editUser = [ 'User_ID' => null, 'First_name' => '', 'Last_name' => '', 'Email' => '', 'Username' => '', 'Contact_number' => '', 'Date_of_birth' => '', 'Street_Address' => '', 'Barangay' => '', 'City' => '', 'Province' => '', 'Zip_code' => '' ];
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 $formError = '';
-$users = []; // Initialize user array
+$users = [];
 
 
 // ==============================================
 // --- PROCESS ACTIONS (Delete, Create, Update) ---
 // ==============================================
-// (PHP Logic for Delete, Create, Update remains the same as your provided version)
-// --- 1) Handle Delete ---
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['delete_id'])) {
-    $delete_id = filter_input(INPUT_GET, 'delete_id', FILTER_VALIDATE_INT);
-    if ($delete_id) {
-        try {
-            $pdo->beginTransaction();
-            // Ensure related tables are handled correctly based on FK constraints
-            // (e.g., delete associated Address, consider Orders ON DELETE action)
-            $stmt_address = $pdo->prepare("DELETE FROM AddressTable WHERE User_ID = :user_id");
-            $stmt_address->execute([':user_id' => $delete_id]);
-            $stmt_user = $pdo->prepare("DELETE FROM UserTable WHERE User_ID = :user_id");
-            $stmt_user->execute([':user_id' => $delete_id]);
-            $pdo->commit();
-            $_SESSION['flash_message'] = "User (ID: $delete_id) deleted successfully.";
-        } catch (PDOException $e) {
-            $pdo->rollBack();
-            error_log("Error deleting user ID $delete_id: " . $e->getMessage());
-            if ($e->getCode() == '23000') { $_SESSION['flash_error'] = "Cannot delete user (ID: $delete_id). Check associated Orders (FK constraint: ON DELETE RESTRICT)."; }
-            else { $_SESSION['flash_error'] = "Error deleting user: " . $e->getMessage(); }
-        }
-    } else {
-        $_SESSION['flash_error'] = "Invalid User ID for deletion.";
-    }
-    header("Location: adminUser.php"); exit();
-}
+if ($pdo) { // Proceed only if DB connection was successful
+    // --- 1) Handle Delete ---
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['delete_id'])) { $delete_id = filter_input(INPUT_GET, 'delete_id', FILTER_VALIDATE_INT); if ($delete_id) { try { $pdo->beginTransaction(); $stmt_address = $pdo->prepare("DELETE FROM AddressTable WHERE User_ID = :user_id"); $stmt_address->execute([':user_id' => $delete_id]); $stmt_user = $pdo->prepare("DELETE FROM UserTable WHERE User_ID = :user_id"); $stmt_user->execute([':user_id' => $delete_id]); $pdo->commit(); $_SESSION['flash_message'] = "User (ID: $delete_id) deleted successfully."; } catch (PDOException $e) { $pdo->rollBack(); error_log("Error deleting user ID $delete_id: " . $e->getMessage()); if ($e->getCode() == '23000') { $_SESSION['flash_error'] = "Cannot delete user (ID: $delete_id). Check associated Orders."; } else { $_SESSION['flash_error'] = "Error deleting user: " . $e->getMessage(); } } } else { $_SESSION['flash_error'] = "Invalid User ID for deletion."; } header("Location: adminUser.php"); exit(); }
+    // --- 2) Handle Create & Update (POST request) ---
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') { $userId = filter_input(INPUT_POST, 'User_ID', FILTER_VALIDATE_INT) ?: null; $firstName = trim(filter_input(INPUT_POST, 'First_name', FILTER_SANITIZE_STRING)); $lastName = trim(filter_input(INPUT_POST, 'Last_name', FILTER_SANITIZE_STRING)); $email = trim(filter_input(INPUT_POST, 'Email', FILTER_SANITIZE_EMAIL)); $username_post = trim(filter_input(INPUT_POST, 'Username', FILTER_SANITIZE_STRING)); $password_post = $_POST['Password'] ?? ''; $contactNumber = preg_replace('/[^0-9+\-\s()]/', '', $_POST['Contact_number'] ?? ''); $dob = trim($_POST['Date_of_birth'] ?? ''); $street = trim(filter_input(INPUT_POST, 'Street_Address', FILTER_SANITIZE_STRING)); $barangay = trim(filter_input(INPUT_POST, 'Barangay', FILTER_SANITIZE_STRING)); $city = trim(filter_input(INPUT_POST, 'City', FILTER_SANITIZE_STRING)); $province = trim(filter_input(INPUT_POST, 'Province', FILTER_SANITIZE_STRING)); $zip = trim(filter_input(INPUT_POST, 'Zip_code', FILTER_SANITIZE_STRING)); $formError = ''; if (empty($firstName)) $formError = 'First Name is required.'; elseif (empty($lastName)) $formError = 'Last Name is required.'; elseif (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $formError = 'Valid Email is required.'; elseif (empty($username_post)) $formError = 'Username is required.'; elseif (!$userId && empty($password_post)) $formError = 'Password is required when adding a new user.'; elseif (!empty($password_post) && strlen($password_post) < 6) $formError = 'Password must be at least 6 characters long.'; elseif (!empty($dob) && !DateTime::createFromFormat('Y-m-d', $dob)) $formError = 'Invalid Date of Birth format (use<y_bin_46>-MM-DD).'; if (empty($formError)) { try { $pdo->beginTransaction(); $passwordHash = null; if (!empty($password_post)) { $passwordHash = password_hash($password_post, PASSWORD_DEFAULT); if ($passwordHash === false) throw new Exception("Password hashing failed."); } if ($userId) { $userFields = [':first_name' => $firstName, ':last_name' => $lastName, ':email' => $email, ':username' => $username_post, ':contact' => $contactNumber ?: null, ':dob' => $dob ?: null, ':user_id' => $userId]; $sqlUser = "UPDATE UserTable SET First_name = :first_name, Last_name = :last_name, Email = :email, Username = :username, Contact_number = :contact, Date_of_birth = :dob"; if ($passwordHash !== null) { $sqlUser .= ", Password = :password"; $userFields[':password'] = $passwordHash; } $sqlUser .= " WHERE User_ID = :user_id"; $stmtUser = $pdo->prepare($sqlUser); $stmtUser->execute($userFields); $currentUserId = $userId; $_SESSION['flash_message'] = "User (ID: $currentUserId) updated successfully."; } else { if ($passwordHash === null) throw new Exception("Password is required for new user."); $userFields = [':first_name' => $firstName, ':last_name' => $lastName, ':email' => $email, ':username' => $username_post, ':password' => $passwordHash, ':contact' => $contactNumber ?: null, ':dob' => $dob ?: null]; $sqlUser = "INSERT INTO UserTable (First_name, Last_name, Email, Username, Password, Contact_number, Date_of_birth) VALUES (:first_name, :last_name, :email, :username, :password, :contact, :dob)"; $stmtUser = $pdo->prepare($sqlUser); $stmtUser->execute($userFields); $currentUserId = $pdo->lastInsertId(); $_SESSION['flash_message'] = "User '$firstName $lastName' added successfully (ID: $currentUserId)."; } $sqlAddress = "INSERT INTO AddressTable (User_ID, Street_Address, Barangay, City, Province, Zip_code) VALUES (:user_id, :street, :barangay, :city, :province, :zip) ON DUPLICATE KEY UPDATE Street_Address = VALUES(Street_Address), Barangay = VALUES(Barangay), City = VALUES(City), Province = VALUES(Province), Zip_code = VALUES(Zip_code)"; $stmtAddress = $pdo->prepare($sqlAddress); $stmtAddress->execute([':user_id' => $currentUserId, ':street' => $street ?: null, ':barangay' => $barangay ?: null, ':city' => $city ?: null, ':province' => $province ?: null, ':zip' => $zip ?: null]); $pdo->commit(); header('Location: adminUser.php'); exit; } catch (Exception $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } error_log("Create/Update User Error: " . $e->getMessage()); if ($e instanceof PDOException && $e->getCode() == '23000') { $formError = 'Error: Email or Username already exists.'; } else { $formError = "Error saving user: " . $e->getMessage(); } $editUser = $_POST; $editUser['User_ID'] = $userId; $editing = !empty($userId); } } else { $editUser = $_POST; $editUser['User_ID'] = $userId; $editing = !empty($userId); } }
+    // --- 3) Handle Edit Request (GET) ---
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['edit_id'])) { $edit_id = filter_input(INPUT_GET, 'edit_id', FILTER_VALIDATE_INT); if ($edit_id) { $stmt = $pdo->prepare(" SELECT u.*, a.Street_Address, a.Barangay, a.City, a.Province, a.Zip_code FROM UserTable u LEFT JOIN AddressTable a ON u.User_ID = a.User_ID WHERE u.User_ID = ? "); $stmt->execute([$edit_id]); $fetchedUser = $stmt->fetch(PDO::FETCH_ASSOC); if ($fetchedUser) { $editing = true; $editUser = $fetchedUser; } else { $_SESSION['flash_error'] = "User with ID $edit_id not found."; } } }
+    // --- 4) Fetch Data for Display Table ---
+    try { $users = $pdo->query(" SELECT u.User_ID, u.First_name, u.Last_name, u.Email, u.Username, u.Contact_number, u.Date_of_birth, a.Street_Address, a.Barangay, a.City, a.Province, a.Zip_code FROM UserTable u LEFT JOIN AddressTable a ON u.User_ID = a.User_ID ORDER BY u.Last_name ASC, u.First_name ASC ")->fetchAll(PDO::FETCH_ASSOC); } catch (PDOException $e) { $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching user data: " . $e->getMessage(); $users = []; }
+} else { $users = []; } // No users if no DB connection
 
-// --- 2) Handle Create & Update (POST request) ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // (Sanitization and Validation code remains same)
-    $userId = filter_input(INPUT_POST, 'User_ID', FILTER_VALIDATE_INT) ?: null;
-    $firstName = trim(filter_input(INPUT_POST, 'First_name', FILTER_SANITIZE_STRING)); $lastName = trim(filter_input(INPUT_POST, 'Last_name', FILTER_SANITIZE_STRING)); $email = trim(filter_input(INPUT_POST, 'Email', FILTER_SANITIZE_EMAIL)); $username_post = trim(filter_input(INPUT_POST, 'Username', FILTER_SANITIZE_STRING)); $password_post = $_POST['Password'] ?? ''; $contactNumber = preg_replace('/[^0-9+\-\s()]/', '', $_POST['Contact_number'] ?? ''); $dob = trim($_POST['Date_of_birth'] ?? ''); $street = trim(filter_input(INPUT_POST, 'Street_Address', FILTER_SANITIZE_STRING)); $barangay = trim(filter_input(INPUT_POST, 'Barangay', FILTER_SANITIZE_STRING)); $city = trim(filter_input(INPUT_POST, 'City', FILTER_SANITIZE_STRING)); $province = trim(filter_input(INPUT_POST, 'Province', FILTER_SANITIZE_STRING)); $zip = trim(filter_input(INPUT_POST, 'Zip_code', FILTER_SANITIZE_STRING));
-    if (empty($firstName)) $formError = 'First Name is required.'; elseif (empty($lastName)) $formError = 'Last Name is required.'; elseif (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $formError = 'Valid Email is required.'; elseif (empty($username_post)) $formError = 'Username is required.'; elseif (!$userId && empty($password_post)) $formError = 'Password is required when adding a new user.'; elseif (!empty($password_post) && strlen($password_post) < 6) $formError = 'Password must be at least 6 characters long.'; elseif (!empty($dob) && !DateTime::createFromFormat('Y-m-d', $dob)) $formError = 'Invalid Date of Birth format (use YYYY-MM-DD).';
-    // --- End Validation ---
-
-    if (empty($formError)) {
-        try {
-            $pdo->beginTransaction();
-            $passwordHash = null;
-            if (!empty($password_post)) { $passwordHash = password_hash($password_post, PASSWORD_DEFAULT); if ($passwordHash === false) throw new Exception("Password hashing failed."); }
-
-            if ($userId) { // --- UPDATE ---
-                $userFields = [':first_name' => $firstName, ':last_name' => $lastName, ':email' => $email, ':username' => $username_post, ':contact' => $contactNumber ?: null, ':dob' => $dob ?: null, ':user_id' => $userId];
-                // Check Password column name from schema - it was just 'Password' not 'Password_hash'
-                $sqlUser = "UPDATE UserTable SET First_name = :first_name, Last_name = :last_name, Email = :email, Username = :username, Contact_number = :contact, Date_of_birth = :dob";
-                if ($passwordHash !== null) { $sqlUser .= ", Password = :password"; $userFields[':password'] = $passwordHash; } // Changed Password_hash to Password
-                $sqlUser .= " WHERE User_ID = :user_id";
-                $stmtUser = $pdo->prepare($sqlUser); $stmtUser->execute($userFields);
-                $currentUserId = $userId; $_SESSION['flash_message'] = "User (ID: $currentUserId) updated successfully.";
-            } else { // --- INSERT ---
-                if ($passwordHash === null) throw new Exception("Password is required for new user.");
-                $userFields = [':first_name' => $firstName, ':last_name' => $lastName, ':email' => $email, ':username' => $username_post, ':password' => $passwordHash, ':contact' => $contactNumber ?: null, ':dob' => $dob ?: null];
-                // Check Password column name from schema - it was just 'Password' not 'Password_hash'
-                $sqlUser = "INSERT INTO UserTable (First_name, Last_name, Email, Username, Password, Contact_number, Date_of_birth) VALUES (:first_name, :last_name, :email, :username, :password, :contact, :dob)"; // Changed Password_hash to Password
-                $stmtUser = $pdo->prepare($sqlUser); $stmtUser->execute($userFields);
-                $currentUserId = $pdo->lastInsertId(); $_SESSION['flash_message'] = "User '$firstName $lastName' added successfully (ID: $currentUserId).";
-            }
-            // --- Insert or Update Address ---
-             $sqlAddress = "INSERT INTO AddressTable (User_ID, Street_Address, Barangay, City, Province, Zip_code) VALUES (:user_id, :street, :barangay, :city, :province, :zip) ON DUPLICATE KEY UPDATE Street_Address = VALUES(Street_Address), Barangay = VALUES(Barangay), City = VALUES(City), Province = VALUES(Province), Zip_code = VALUES(Zip_code)";
-             $stmtAddress = $pdo->prepare($sqlAddress);
-             $stmtAddress->execute([':user_id' => $currentUserId, ':street' => $street ?: null, ':barangay' => $barangay ?: null, ':city' => $city ?: null, ':province' => $province ?: null, ':zip' => $zip ?: null]);
-            $pdo->commit(); header('Location: adminUser.php'); exit;
-        } catch (Exception $e) {
-             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-             error_log("Create/Update User Error: " . $e->getMessage());
-             if ($e instanceof PDOException && $e->getCode() == '23000') { /* Handle unique errors */ $formError = 'Error: Email or Username already exists.'; }
-             else { $formError = "Error saving user: " . $e->getMessage(); }
-             $editUser = $_POST; $editUser['User_ID'] = $userId; $editing = !empty($userId);
-        }
-    } else { $editUser = $_POST; $editUser['User_ID'] = $userId; $editing = !empty($userId); }
-}
-
-// --- 3) Handle Edit Request (GET to load form) ---
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['edit_id'])) {
-    $edit_id = filter_input(INPUT_GET, 'edit_id', FILTER_VALIDATE_INT);
-    if ($edit_id) {
-        $stmt = $pdo->prepare(" SELECT u.User_ID, u.First_name, u.Last_name, u.Email, u.Username, u.Contact_number, u.Date_of_birth, a.Street_Address, a.Barangay, a.City, a.Province, a.Zip_code FROM UserTable u LEFT JOIN AddressTable a ON u.User_ID = a.User_ID WHERE u.User_ID = ? ");
-        $stmt->execute([$edit_id]); $fetchedUser = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($fetchedUser) { $editing = true; $editUser = $fetchedUser; }
-        else { $_SESSION['flash_error'] = "User with ID $edit_id not found."; /* Don't redirect, show form empty */ }
-    }
-}
-
-// --- 4) Fetch Data for Display Table ---
-// Added check for $pdo before querying
-if ($pdo) {
-    try {
-        $users = $pdo->query(" SELECT u.User_ID, u.First_name, u.Last_name, u.Email, u.Username, u.Contact_number, u.Date_of_birth, a.Street_Address, a.Barangay, a.City, a.Province, a.Zip_code FROM UserTable u LEFT JOIN AddressTable a ON u.User_ID = a.User_ID ORDER BY u.Last_name ASC, u.First_name ASC ")->fetchAll(PDO::FETCH_ASSOC);
-    } catch (PDOException $e) {
-        $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching user data: " . $e->getMessage();
-        $users = []; // Ensure users is empty on error
-    }
-} else {
-    $users = []; // No users if no DB connection
-}
-
-// Prepare admin username for header
+// --- Define Admin Links (Logout REMOVED) ---
+$admin_links = [ "Dashboard" => "adminHome.php", "Users" => "adminUser.php", "Products" => "adminProduct.php", "Orders" => "adminOrders.php", "Reports" => "adminReports.php" ];
+$currentPage = basename($_SERVER['PHP_SELF']);
 $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
 
 ?>
@@ -162,49 +74,28 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     <style>
         /* --- Base Admin Layout Styles --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
-        body {
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-            padding-top: 60px; /* UPDATED: Added body padding for fixed header */
-        }
-        header {
-            background-color: #2e2e2e; color: white; padding: 10px 20px; /* Adjusted */
-            position: fixed; /* UPDATED: Changed to fixed */
-            top: 0; left: 0; width: 100%;
-            z-index: 1020; /* UPDATED: Ensure above sidenav */
-            display: flex; justify-content: space-between; align-items: center; box-sizing: border-box;
-            height: 60px; /* Consistent height */
-        }
-        .header-left { font-weight: bold; font-size: 1.2em; }
+        html { box-sizing: border-box; }
+        *, *:before, *:after { box-sizing: inherit; }
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
+        header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
+        .header-left { font-weight: bold; font-size: 1.2em; } /* Admin title */
         .header-right { display: flex; align-items: center; gap: 15px; }
-        .sidenav {
-            position: fixed;
-            top: 60px; /* UPDATED: Position below header */
-            left: 0;
-            height: calc(100vh - 60px); /* UPDATED: Full height minus header */
-            width: 180px; background-color: #2e2e2e;
-            /* padding-top: 20px; REMOVED */
-            overflow-y: auto; overflow-x: hidden;
-            z-index: 1000; /* UPDATED: Below header */
-            border-right: 1px solid #444;
-            box-sizing: border-box; /* Added */
-        }
-        .sidenav .logo-container { padding: 15px 15px 15px 15px; /* Adjusted padding */ text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; } /* Added border/margin */
-        .sidenav .logo { max-width: 70%; /* Adjusted size */ height: auto; }
-        .sidenav a { padding: 12px 20px; /* Adjusted */ text-decoration: none; font-size: 16px; color: #e0e0e0; /* Lighter */ display: flex; align-items: center; /* Added */ gap: 10px; /* Added */ transition: background-color 0.2s ease, color 0.2s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid transparent; /* Added */}
-        .sidenav a i { margin-right: 0; /* Removed, use gap */ width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; /* Added */ }
-        .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; /* Added */}
-        .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; /* Added */}
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; width: 100%; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; }
-        .main {
-             margin-left: 180px; /* Match sidenav width */
-             padding: 20px 30px; /* Adjusted */
-             box-sizing: border-box; flex: 1;
-             /* margin-top: 60px; REMOVED - Handled by body padding */
-             width: calc(100% - 180px); /* Added */
-        }
-        .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; /* Adjusted */ }
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; /* Adjusted Width */ background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
+        .sidenav .logo { max-width: 70%; height: auto; }
+        .sidenav-links { flex-grow: 1; overflow-y: auto; }
+        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; /* Align icon top */ gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
+        .sidenav a span{ display: inline-block; line-height: 1.3; }
+        .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
+        .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
+        .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
+        .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .logout-section a { color: #ffc107; }
+        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
+        /* Footer (like userAcc - with margin) */
+        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; /* Match sidenav width */ width: calc(100% - 190px); box-sizing: border-box; }
+        .main { margin-left: 190px; /* Adjusted */ padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); /* Adjusted */ }
+        .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
         /* --- Specific Styles --- */
         .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         .card-header { font-weight: bold; }
@@ -217,24 +108,21 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         .alert { margin-bottom: 20px; }
         .form-section-title { margin-top: 1.5rem; margin-bottom: 0.5rem; font-weight: bold; color: #555; border-bottom: 1px solid #eee; padding-bottom: 5px; }
         /* --- Responsive Styles --- */
+         @media (max-width: 992px) {
+             .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
+             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
+             .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
+             footer { margin-left: 0; width: 100%; } /* Corrected: Footer full width */
+         }
          @media (max-width: 768px) {
-             body { padding-top: 0; } /* Remove body padding when header static */
-             header { position: static; height: auto; flex-direction: column; align-items: stretch; }
-             .sidenav { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid #444; display: flex; overflow-x: auto; padding-top: 0; z-index: 998; box-sizing: border-box; }
-             .sidenav .logo-container { display: none; }
-             .sidenav a { padding: 10px 15px; white-space: nowrap; border-left: none; border-right: 1px solid #444; flex-shrink: 0; }
-             .sidenav a:last-child { border-right: none; }
-             .sidenav a:hover { transform: none; border-left-color: transparent; }
-             .sidenav a.active { border-left-color: transparent; border-bottom: 3px solid #4a90e2; background-color: rgba(0, 0, 0, 0.1); }
-             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; }
-             .main h2 { font-size: 1.6em; }
+             body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
+             .sidenav { display: none; }
+             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; }
+             footer { margin-left: 0; width: 100%; } /* Corrected: Footer full width */
          }
-         @media (max-width: 480px) {
-             .main h2 { font-size: 1.4em; }
-             .table th, .table td { font-size: 0.85em; }
-         }
+         @media (max-width: 480px) { .main h2 { font-size: 1.4em; } .table th, .table td { font-size: 0.85em; } }
     </style>
-</head>
+    </head>
 <body>
 
 <header>
@@ -244,13 +132,28 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 
 <div class="sidenav">
     <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
-    <?php
-    // (Sidenav links generation same as adminProduct.php)
-    $admin_links = [ "Dashboard" => "adminHome.php", "Users" => "adminUser.php", "Products" => "adminProduct.php", "Orders" => "adminOrders.php", "Reports" => "adminReports.php", "Logout" => "adminLogout.php" ]; $currentPage = basename($_SERVER['PHP_SELF']); foreach ($admin_links as $name => $link) { $isActive = ($link === $currentPage) ? 'active' : ''; $icon = ''; if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> '; if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> '; if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> '; if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> '; if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> '; if ($name === 'Logout') $icon = '<i class="bi bi-box-arrow-right"></i> '; echo "<a href='$link' class='$isActive' title='$name'>$icon$name</a>"; }
-    ?>
-</div>
-
-<div class="main">
+    <div class="sidenav-links">
+        <?php
+        // Main Admin Links
+        foreach ($admin_links as $name => $link) {
+            $isActive = ($link === $currentPage) ? 'active' : '';
+            $icon = '';
+            if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
+            if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
+            if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
+            if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
+            if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
+            echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
+        }
+        ?>
+    </div>
+    <div class="logout-section">
+        <a href="adminLogout.php" title="Logout">
+             <i class="bi bi-box-arrow-right"></i>
+             <span>Logout</span>
+        </a>
+    </div>
+</div><div class="main">
     <div style="text-align: center;"><h2>Manage Users</h2></div>
 
     <div id="messageArea">
@@ -277,7 +180,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 
     <div class="collapse <?= $formCollapseClass ?> mb-4" id="addEditUserForm">
         <div class="card">
-            <div class="card-header <?= $editing ? 'bg-warning text-dark' : 'bg-success text-white' ?>">
+             <div class="card-header <?= $editing ? 'bg-warning text-dark' : 'bg-success text-white' ?>">
                  <i class="bi <?= $editing ? 'bi-person-fill-gear' : 'bi-person-plus-fill' ?>"></i> <?= $editing ? 'Edit User (ID: ' . htmlspecialchars($editUser['User_ID'] ?? '') . ')' : 'Add New User Details' ?>
             </div>
             <div class="card-body">
@@ -286,30 +189,23 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                  <?php endif; ?>
 
                 <form method="post" action="adminUser.php" class="row g-3">
-                    <input type="hidden" name="User_ID" value="<?= htmlspecialchars($editUser['User_ID'] ?? '') ?>">
-
-                    <h6 class="form-section-title col-12">User Information</h6>
+                     <input type="hidden" name="User_ID" value="<?= htmlspecialchars($editUser['User_ID'] ?? '') ?>">
+                     <h6 class="form-section-title col-12">User Information</h6>
                     <div class="col-md-4"><label for="firstName" class="form-label">First Name</label><input type="text" id="firstName" name="First_name" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editUser['First_name'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="lastName" class="form-label">Last Name</label><input type="text" id="lastName" name="Last_name" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editUser['Last_name'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="dob" class="form-label">Date of Birth</label><input type="date" id="dob" name="Date_of_birth" class="form-control" value="<?= htmlspecialchars($editUser['Date_of_birth'] ?? '') ?>"></div>
-
                     <h6 class="form-section-title col-12">Account Details</h6>
                     <div class="col-md-4"><label for="username" class="form-label">Username</label><input type="text" id="username" name="Username" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editUser['Username'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="email" class="form-label">Email</label><input type="email" id="email" name="Email" class="form-control" required maxlength="100" value="<?= htmlspecialchars($editUser['Email'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="password" class="form-label">Password</label><input type="password" id="password" name="Password" class="form-control" placeholder="<?= $editing ? 'Leave blank to keep current' : 'Required' ?>" <?= !$editing ? 'required' : '' ?> minlength="6"><div class="form-text"><?= $editing ? 'Enter new password to change (min 6 chars).' : 'Minimum 6 characters.' ?></div></div>
                     <div class="col-md-4"><label for="contact" class="form-label">Contact Number</label><input type="tel" id="contact" name="Contact_number" class="form-control" maxlength="20" value="<?= htmlspecialchars($editUser['Contact_number'] ?? '') ?>"></div>
-
                     <h6 class="form-section-title col-12">Address</h6>
                     <div class="col-12"><label for="street" class="form-label">Street Address</label><input type="text" id="street" name="Street_Address" class="form-control" maxlength="255" value="<?= htmlspecialchars($editUser['Street_Address'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="barangay" class="form-label">Barangay</label><input type="text" id="barangay" name="Barangay" class="form-control" maxlength="100" value="<?= htmlspecialchars($editUser['Barangay'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="city" class="form-label">City / Municipality</label><input type="text" id="city" name="City" class="form-control" maxlength="100" value="<?= htmlspecialchars($editUser['City'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="province" class="form-label">Province</label><input type="text" id="province" name="Province" class="form-control" maxlength="100" value="<?= htmlspecialchars($editUser['Province'] ?? '') ?>"></div>
                     <div class="col-md-4"><label for="zip" class="form-label">Zip Code</label><input type="text" id="zip" name="Zip_code" class="form-control" maxlength="10" value="<?= htmlspecialchars($editUser['Zip_code'] ?? '') ?>"></div>
-
-                    <div class="col-12 text-end mt-3">
-                         <?php if ($editing): ?><a href="adminUser.php" class="btn btn-outline-secondary me-2">Cancel Edit</a><?php else: ?><button type="button" class="btn btn-outline-secondary me-2" data-bs-toggle="collapse" data-bs-target="#addEditUserForm">Cancel Add</button><?php endif; ?>
-                         <button type="submit" class="btn <?= $editing ? 'btn-primary' : 'btn-success' ?>"><i class="bi <?= $editing ? 'bi-check-lg' : 'bi-plus-lg' ?>"></i> <?= $editing ? 'Update User' : 'Add User' ?></button>
-                    </div>
+                    <div class="col-12 text-end mt-3"><?php if ($editing): ?><a href="adminUser.php" class="btn btn-outline-secondary me-2">Cancel Edit</a><?php else: ?><button type="button" class="btn btn-outline-secondary me-2" data-bs-toggle="collapse" data-bs-target="#addEditUserForm">Cancel Add</button><?php endif; ?><button type="submit" class="btn <?= $editing ? 'btn-primary' : 'btn-success' ?>"><i class="bi <?= $editing ? 'bi-check-lg' : 'bi-plus-lg' ?>"></i> <?= $editing ? 'Update User' : 'Add User' ?></button></div>
                 </form>
             </div>
         </div>
@@ -320,44 +216,15 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         <div class="table-responsive">
              <table id="userTable" class="table table-striped table-bordered" style="width:100%;">
                 <thead>
-                     <tr>
-                         <th>ID</th>
-                         <th>Full Name</th>
-                         <th>Email</th>
-                         <th>Username</th>
-                         <th>Contact</th>
-                         <th>DOB</th>
-                         <th>Address</th>
-                         <th>Actions</th>
-                     </tr>
+                     <tr> <th>ID</th> <th>Full Name</th> <th>Email</th> <th>Username</th> <th>Contact</th> <th>DOB</th> <th>Address</th> <th>Actions</th> </tr>
                  </thead>
                  <tbody>
                      <?php if (!empty($users)): ?>
                          <?php foreach ($users as $user): ?>
-                             <tr>
-                                 <td><?= htmlspecialchars($user['User_ID']) ?></td>
-                                 <td><?= htmlspecialchars($user['First_name'] . " " . $user['Last_name']) ?></td>
-                                 <td><?= htmlspecialchars($user['Email']) ?></td>
-                                 <td><?= htmlspecialchars($user['Username']) ?></td>
-                                 <td><?= htmlspecialchars($user['Contact_number'] ?? 'N/A') ?></td>
-                                 <td><?= htmlspecialchars($user['Date_of_birth'] ?? 'N/A') ?></td>
-                                 <td>
-                                     <?php
-                                     $addressParts = array_filter([$user['Street_Address'], $user['Barangay'], $user['City'], $user['Province'], $user['Zip_code']]);
-                                     echo !empty($addressParts) ? htmlspecialchars(implode(", ", $addressParts)) : "<span class='text-muted'>No Address</span>";
-                                     ?>
-                                 </td>
-                                 <td>
-                                     <a href="?edit_id=<?= htmlspecialchars($user['User_ID']) ?>" class="btn btn-warning btn-sm" title="Edit User"><i class="bi bi-pencil-fill"></i> Edit</a>
-                                     <a href="?delete_id=<?= htmlspecialchars($user['User_ID']) ?>" class="btn btn-danger btn-sm" onclick="return confirm('Delete user \'<?= htmlspecialchars(addslashes($user['Username']), ENT_QUOTES) ?>\' (ID: <?= $user['User_ID'] ?>)? This cannot be undone.')" title="Delete User"><i class="bi bi-trash-fill"></i> Delete</a>
-                                 </td>
-                             </tr>
+                             <tr><td><?= htmlspecialchars($user['User_ID']) ?></td><td><?= htmlspecialchars($user['First_name'] . " " . $user['Last_name']) ?></td><td><?= htmlspecialchars($user['Email']) ?></td><td><?= htmlspecialchars($user['Username']) ?></td><td><?= htmlspecialchars($user['Contact_number'] ?? 'N/A') ?></td><td><?= htmlspecialchars($user['Date_of_birth'] ?? 'N/A') ?></td><td><?php $addressParts = array_filter([$user['Street_Address'], $user['Barangay'], $user['City'], $user['Province'], $user['Zip_code']]); echo !empty($addressParts) ? htmlspecialchars(implode(", ", $addressParts)) : "<span class='text-muted'>No Address</span>"; ?></td><td> <a href="?edit_id=<?= htmlspecialchars($user['User_ID']) ?>" class="btn btn-warning btn-sm" title="Edit User"><i class="bi bi-pencil-fill"></i> Edit</a> <a href="?delete_id=<?= htmlspecialchars($user['User_ID']) ?>" class="btn btn-danger btn-sm" onclick="return confirm('Delete user \'<?= htmlspecialchars(addslashes($user['Username']), ENT_QUOTES) ?>\' (ID: <?= $user['User_ID'] ?>)? This cannot be undone.')" title="Delete User"><i class="bi bi-trash-fill"></i> Delete</a></td></tr>
                          <?php endforeach; ?>
                      <?php elseif (empty($dbError)): ?>
-                         <tr>
-                            <td class="text-center text-muted" style="font-style: italic;">No users found. Add one using the button above.</td>
-                            <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-                         </tr>
+                          <tr><td class="text-center text-muted" style="font-style: italic;">No users found. Add one using the button above.</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
                      <?php endif; ?>
                  </tbody>
              </table>
@@ -372,28 +239,22 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
 <script>
     $(document).ready(function() {
         $('#userTable').DataTable({
             "pageLength": 10,
             "order": [[1, 'asc']], // Sort by Full Name
-            "columnDefs": [
-                 { "orderable": false, "targets": -1 } // Disable sorting on Actions column
-            ],
+            "columnDefs": [ { "orderable": false, "targets": -1 } ], // Disable sorting on Actions column
              "language": { "search": "Filter users:" }
         });
-
         // Auto-hide flash messages
-        setTimeout(function() {
-            $('#messageArea .alert').fadeOut('slow');
-        }, 4000);
+        setTimeout(function() { $('#messageArea .alert').fadeOut('slow'); }, 4000);
     });
 </script>
 
 </body>
 </html>
 <?php
-// Close page load connection if it was opened
+// Close connection if opened
 if ($pdo) { $pdo = null; }
 ?>
