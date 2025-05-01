@@ -3,22 +3,17 @@ USE ABC_DB;
 
 -- Admin Table
 CREATE TABLE AdminTable (
-    Admin_ID INT(2) PRIMARY KEY NOT NULL,
-    Admin_username VARCHAR(20) NOT NULL,
-    Admin_email VARCHAR(80) NOT NULL,
-    Admin_password VARCHAR(255) NOT NULL
+    Admin_ID INT PRIMARY KEY AUTO_INCREMENT,
+    Admin_username VARCHAR(50) NOT NULL UNIQUE,
+    Admin_email VARCHAR(100) NOT NULL UNIQUE,
+    Admin_password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
-
-INSERT INTO AdminTable (Admin_ID, Admin_username, Admin_email, Admin_password)
-VALUES
-(1, 'brianna', 'briannapaula.agbing@letran.edu.ph', 'admin1'), 
-(2, 'jewelynn', 'jewelynn.baldesancho@letran.edu.ph', 'admin2'), 
-(3, 'adrienne', 'adriennerei.cabristante@letran.edu.ph', 'admin3');
-
     
 -- User Table
 CREATE TABLE UserTable (
-  User_ID INT PRIMARY KEY NOT NULL,
+  User_ID INT AUTO_INCREMENT PRIMARY KEY NOT NULL,
   First_name VARCHAR(50) NOT NULL,
   Last_name VARCHAR(50) NOT NULL,
   Email VARCHAR(100) UNIQUE NOT NULL,
@@ -27,6 +22,8 @@ CREATE TABLE UserTable (
   Contact_number VARCHAR(15) UNIQUE NOT NULL,
   Date_of_birth DATE NOT NULL
 );
+
+ALTER TABLE UserTable MODIFY COLUMN User_ID INT AUTO_INCREMENT;
 
 DROP TABLE UserTable;
 DROP TABLE AddressTable;
@@ -38,7 +35,7 @@ DROP TABLE AdminTable;
 
 -- Address Table
 CREATE TABLE AddressTable (
-  Address_ID INT PRIMARY KEY NOT NULL,
+  Address_ID INT AUTO_INCREMENT PRIMARY KEY NOT NULL,
   User_ID INT NOT NULL,
   Street_Address VARCHAR(100) NOT NULL,
   Barangay VARCHAR(50) NOT NULL,
@@ -90,6 +87,11 @@ CREATE TABLE OrderTable (
     FOREIGN KEY (User_ID) REFERENCES UserTable(User_ID),
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );
+
+ALTER TABLE OrderTable
+ADD COLUMN order_status VARCHAR(20) NOT NULL DEFAULT 'Pending' AFTER Date;
+
+ALTER TABLE OrderTable MODIFY COLUMN Date DATETIME NOT NULL;
 
 -- Purchasing Table
 CREATE TABLE PurchasingTable (
