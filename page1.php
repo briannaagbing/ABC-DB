@@ -178,7 +178,11 @@ try {
         #modalPrice { font-weight: bold; color: #d9534f; font-size: 1.2em; } #modalDimension, #modalFeatures { color: #444; }
         #modalAddToCart { padding: 12px 20px; margin-top: 20px; background-color: #2e2e2e; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background-color 0.2s, transform 0.1s; font-size: 16px; font-weight: bold; width: 100%; }
         #modalAddToCart:hover { background-color: #475243; } #modalAddToCart:active { transform: scale(0.98); }
-
+        .sidenav a i {
+            margin-right: 8px; /* Adjust spacing as needed */
+            /* Optional: Adjust vertical alignment if needed */
+            /* vertical-align: middle; */
+         }
 
         /* --- Responsive Styles (Keep as before) --- */
          @media (max-width: 768px) { .sidenav { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid #444; display: flex; overflow-x: auto; padding-top: 0; } .sidenav .logo-container { display: none; } .sidenav a { padding: 10px 12px; white-space: nowrap; border-right: 1px solid #444; } .sidenav a:last-child { border-right: none; } .sidenav a:hover { transform: none; } .main { margin-left: 0; padding: 20px 15px 40px 15px; margin-top: 0; } header { padding: 10px 15px; flex-direction: column; align-items: stretch; position: static; } .header-right { margin-top: 10px; justify-content: space-between; width: 100%; } header input[type="text"] { width: auto; flex-grow: 1; margin-right: 10px; } .cartButton, .accButton { padding: 8px 10px; } .container { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } .card img { height: 150px; } #modal-content { width: 95%; max-height: 90vh; padding: 15px; } #carouselImage { max-height: 250px; } }
@@ -204,7 +208,6 @@ try {
        <a href="Home2.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a>
     </div>
     <?php
-    // Updated categories array
     $categories = [
         "Action Camera" => "page1.php",
         "Digital Camera" => "page2.php",
@@ -213,12 +216,29 @@ try {
         "Studio and Broadcast" => "page5.php",
         "Accessories" => "page6.php"
     ];
+
+    $category_icons = [
+        "Action Camera" => "bi bi-camera-video", // Example icon
+        "Digital Camera" => "bi bi-camera",       // Example icon
+        "Film Camera" => "bi bi-film",           // Example icon
+        "Professional Camera" => "bi bi-camera-reels", // Example icon
+        "Studio and Broadcast" => "bi bi-camera-video-fill", // Example icon
+        "Accessories" => "bi bi-box",             // Example icon
+        "Default" => "bi bi-tag-fill"             // Fallback icon
+    ];
     $currentPage = basename($_SERVER['PHP_SELF']); // Get current script name
 
     // Loop remains the same - it will now generate all links
     foreach ($categories as $name => $link) {
         $isActive = ($link === $currentPage) ? 'active' : ''; // Check if it's the current page
-        echo "<a href='$link' class='$isActive'>$name</a>";
+        // Get the icon class for this category, use default if not found
+        $iconClass = $category_icons[$name] ?? $category_icons['Default'];
+
+        // Echo the link including the <i> tag for the icon
+        echo "<a href='$link' class='$isActive' title='" . htmlspecialchars($name) . "'>";
+        echo "<i class='$iconClass'></i> "; // Add the icon tag and a space
+        echo htmlspecialchars($name); // Add the category name
+        echo "</a>";
     }
     ?>
 </div>
