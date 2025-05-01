@@ -434,30 +434,29 @@ CREATE TABLE DescriptionTable (
     Category_ID INT(4) NOT NULL,
     Product_ID VARCHAR(8) NOT NULL,
     Dimension VARCHAR(200) NOT NULL,
-    Features VARCHAR(255) NOT NULL,
-    Special_Features VARCHAR(255),
+    Features TEXT NOT NULL,
     FOREIGN KEY (Category_ID) REFERENCES CategoryTable(Category_ID),
     FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
 );
 
 DROP TABLE DescriptionTable;
 
-INSERT INTO DescriptionTable (Desc_ID, Category_ID, Product_ID, Dimension, Features, Special_Features) VALUES
+INSERT INTO DescriptionTable (Desc_ID, Category_ID, Product_ID, Dimension, Features) VALUES
 
-(1, 1, 'A101', '4.5×2.2×2.0 in', '5.7K video, 72MP photos, touchscreen', 'Waterproof up to 11m, AI editing'),
-(2, 1, 'A102', '2.8×2.8×2.4 in', '5.6K video, HyperSmooth, 360° audio', 'Waterproof, rugged design'),
-(3, 1, 'A103', '3.3×3.3×3.3 in', '5.7K video, 60MP photos, touchscreen', 'Magnesium alloy body, dual lenses'),
+(1, 1, 'A101', '4.5×2.2×2.0 in', 'The Insta360 X3 is a versatile 360-degree action camera equipped with dual 1/2" 48MP sensors, enabling the capture of 5.7K 360° Active HDR videos and 72MP photos. Its 2.29-inch touchscreen facilitates intuitive control and real-time previews. The camera offers a 4K Single-Lens Mode for traditional wide-angle footage and a Me Mode that records 60fps video with the user centered in the frame. Waterproof up to 10 meters, the X3 is designed for rugged use and supports AI-powered editing, voice control, and live streaming, making it suitable for various creative applications.'),
+(2, 1, 'A102', '2.8×2.8×2.4 in', 'The GoPro Max 360 is a robust 360-degree action camera capable of capturing 5.6K spherical videos and 16.6MP photos. It features Max HyperSmooth stabilization for smooth footage and six built-in microphones that deliver immersive 360° audio. The camera supports PowerPano for distortion-free panoramic shots and allows live streaming in 1080p. With a rugged design, the Max is waterproof up to 5 meters, making it ideal for adventurous shooting scenarios.'),
+(3, 1, 'A103', '3.3×3.3×3.3 in', "The Ricoh THETA X is a compact 360-degree camera that records 5.7K videos at 30fps and captures high-resolution spherical images. It features a 2.25-inch TFT color LCD touchscreen with auto-brightness adjustment, enhancing user interaction. The magnesium alloy body provides durability, while the camera's lightweight design ensures portability. Enhanced image stabilization improves video quality, and the dedicated THETA+ app facilitates easy editing and sharing of 360° content."),
 
-(4, 1, 'A201', 'Dimensions: 113 x 46 x 29 mm', 'Features: Dual-Lens Spherical Video, HDR Video, Live Streaming', 'Special Features: Waterproof up to 10m'),
-(5, 1, 'A202', '4.0×2.5×2.2 in', '4K video, dual OLED screens', 'Integrated storage, Wi-Fi 6'),
-(6, 1, 'A203', '4.1×1.6×1.8 in', '4K video, 1" sensor, 3-axis gimbal', ' Rotatable screen, digital zoom'),
-(7, 1, 'A204', '2.7×2.8×2.4 in', '4K video, 400fps slow-mo, magnetic mount', '10-bit color, interchangeable lenses'),
+(4, 1, 'A201', '113 x 46 x 29 mm', "Co-engineered with Leica, the Insta360 Ace Pro 2 is an advanced action camera featuring a 1/1.3-inch 8K sensor that delivers superior image quality with 13.5 stops of dynamic range. It supports 8K video recording at 30fps and 4K at 60fps with Active HDR. The camera incorporates a dual AI chip for enhanced image processing and AI-powered editing. Its rugged design includes a 2.5-inch flip screen, and it's waterproof up to 12 meters, making it suitable for various shooting environments."),
+(5, 1, 'A202', '4.0×2.5×2.2 in', 'The DJI OSMO Action 5 Pro is a high-performance action camera equipped with a next-generation 1/1.3" sensor and dual OLED high-brightness touchscreens. It offers 4K video recording, built-in 47GB storage, and supports advanced color modes like 10-bit, D-Log M, and HLG for professional-grade footage. The camera features a color temperature sensor, a 4nm high-performance chip, and connectivity options including Wi-Fi 6.0 and USB 3.0, catering to both casual users and professionals.'),
+(6, 1, 'A203', '4.1×1.6×1.8 in', 'The DJI OSMO Pocket 3 is a compact gimbal camera featuring a powerful 1-inch CMOS sensor that delivers detailed imaging. It boasts a 2-inch rotatable touchscreen for flexible shooting angles and full-pixel fast focusing. The camera supports 4K video recording at 120fps and includes three-axis mechanical stabilization, ensuring smooth footage. Its intelligent features make it an excellent choice for capturing dynamic moments with ease.'),
+(7, 1, 'A204', '2.7×2.8×2.4 in', 'The GoPro HERO 13 Black is a versatile action camera that introduces features like Burst Slo-Mo, allowing 400fps at 720p for 15 seconds, and 900p at 360fps. It supports 10-bit HLG HDR video, enhancing color depth and dynamic range. The camera includes GPS and data overlay capabilities, a new body design compatible with existing accessories, and improved battery connection points. With Wi-Fi 6 support, it offers faster connectivity and data transfer.'),
 
-(8, 1, 'A301', '3.0×3.0×2.2 in', '4K HDR video, 20MP sensor', 'Adjustable aperture, wide FOV'),
-(9, 1, 'A302', '5.0×4.0×2.0 in', 'Dual sensors, 48MP stills, 4K60 video', 'Omnidirectional obstacle sensing, extended flight'),
-(10, 1,  'A303', '(ultra-light, <249g) ~4.3×3.0×2.0 in', '4K60 HDR, 48MP stills, obstacle sensing', 'Ultra-compact, long-range transmission'),
-(11, 1, 'A304', '~4.5×4.5×3.0 in', '4K60 video, FPV mode, 155° FOV', 'Turtle mode, FPV goggles support'),
-(12, 1, 'A305', '6.0×5.5×3.5 in (folded)', 'Triple-camera (Hasselblad, telephoto), 5.1K video', '3-axis gimbal, advanced sensors'),  
+(8, 1, 'A301', '3.0×3.0×2.2 in', "The Autel Robotics Evo Lite+ drone features a 1-inch CMOS image sensor paired with Autel's intelligent moonlight algorithm, enabling it to capture crisp, vibrant details even in low-light conditions. The camera automatically balances overexposure and underexposure in high-contrast scenes, producing clearer images with more depth. This drone is designed for users seeking high-quality imaging performance in various lighting environments"),
+(9, 1, 'A302', '5.0×4.0×2.0 in', 'The DJI Air 3 is an advanced drone equipped with dual primary cameras—a wide-angle and a 3x medium telephoto—both utilizing 1/1.3" CMOS sensors. It offers a maximum flight time of 46 minutes and features omnidirectional obstacle sensing for enhanced flight safety. The drone supports DJI O4 20km HD video transmission, ensuring high-quality live feeds and control over long distances.'),
+(10, 1, 'A303', '(ultra-light, <249g) ~4.3×3.0×2.0 in', '4The DJI Mini 4 Pro is a lightweight drone, weighing under 249 grams, making it highly portable. It features 4K/60fps HDR True Vertical Shooting and omnidirectional obstacle sensing, enhancing both imaging and flight safety. The drone supports ActiveTrack 360° for dynamic subject tracking and offers a 20km FHD video transmission range, providing users with advanced capabilities in a compact form factor.'),
+(11, 1, 'A304', '~4.5×4.5×3.0 in', "The DJI Avata 2 is an FPV drone designed to deliver an immersive flying experience. It features improved imaging capabilities, enhanced safety features, and extended battery life compared to its predecessor. The drone's design caters to users seeking adrenaline-pumping flights with reliable performance and high-quality video capture."),
+(12, 1, 'A305', '6.0×5.5×3.5 in (folded)', 'The DJI Mavic 3 Pro is a flagship camera drone featuring a triple-lens system, including a 4/3 CMOS Hasselblad camera and dual telephoto lenses. This setup allows for multiple focal lengths, providing versatility in capturing various perspectives. The drone includes omnidirectional obstacle sensing and supports 15km HD video transmission, enhancing both imaging capabilities and flight safety for professional content creation.'),  
 
 (13, 2, 'D101', '118×68×53 mm', '5MP CCD, 3x optical zoom', 'DIGIC processor, manual controls'),
 (14, 2, 'D102', '128×75×55 mm', '40.2MP APS-C sensor, 23mm f/2 lens', 'IBIS, 6.2K video, film simulations'),
