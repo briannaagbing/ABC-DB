@@ -236,6 +236,7 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 </header>
 
 <div class="sidenav">
+    <br><br>
     <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
     <?php
     // (Sidenav link generation logic remains the same)

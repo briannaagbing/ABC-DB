@@ -130,6 +130,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 </header>
 
 <div class="sidenav">
+    <br><br>
     <div class="logo-container">
        <a href="adminHome.php"> <img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo">
        </a>
