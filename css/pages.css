@@ -8,223 +8,259 @@ html, body {
     height: 100%;
 }
 
+header {
+    background-color: #2e2e2e;
+    color: white;
+    text-align: center;
+    padding: 30px 0;
+    position: sticky; /* Changed fixed to sticky */
+    top: 0;
+    width: 100%;
+    z-index: 1000;
+}
 
-    header {
-        background-color: #2e2e2e;
-        color: white;
-        text-align: center;
-        padding: 30px 0;
-        left: 0;
+footer {
+    padding: 3px 0; 
+    background-color: #2e2e2e;
+    color: white;
+    text-align: center;
+    width: 100%;
+    z-index: 1000;
+    position: relative; /* Changed fixed to relative */
+} 
+
+input[type="text"] {
+    padding: 2px 8px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-size: 12px;
+    width: 200px;
+}
+input[type="text"]:focus {
+    border-color: #2e2e2e;
+    outline: none;
+}
+input[type="submit"] {
+    padding: 10px 15px;
+    color: #2d2d2d;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+input[type="submit"]:hover {
+    background-color: #475243;
+    cursor: pointer;
+} 
+
+.sidenav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 180px;
+    background-color: #2e2e2e;
+    padding-top: 50px;
+    overflow-x: hidden;
+    z-index: 2000;
+    font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+.sidenav a {
+    padding: 10px 15px;
+    text-decoration: none;
+    font-size: 18px;
+    color: white;
+    display: block;
+}
+.sidenav a:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    transform: scale(1.05);
+    transition: transform 0.2s;
+}
+
+.main {
+    margin-left: 210px;
+    padding: 100px 20px 40px;
+    box-sizing: border-box;
+    flex-grow: 1;
+}
+
+.container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+.card {
+    border: 1px solid #ddd;
+    padding: 20px;
+    border-radius: 10px;
+    width: calc(33.33% - 20px);
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+.card:hover { transform: scale(1.03); }
+.card img { width: 100%; height: auto; }
+.price { font-weight: bold; color: #d9534f; }
+
+#modal {
+    display: none;  /* Initially hidden */
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;  /* Full-screen height for the modal */
+    background-color: rgba(0, 0, 0, 0.5);  /* Semi-transparent background */
+    z-index: 1000;  /* Ensure modal appears above other content */
+    overflow: auto;  /* Allow scrolling when modal content exceeds screen size */
+}
+
+#modal-content {
+    background-color: white;
+    margin: 5% auto;
+    padding: 20px;
+    border: 1px solid #888;
+    width: 80%;
+    max-height: 80vh;  /* Maximum height relative to the viewport */
+    overflow-y: auto;  /* Enable vertical scrolling within the content */
+    border-radius: 8px;
+}
+
+#carouselImage {
+    width: 100%;
+    height: auto;
+}
+
+#carousel-controls {
+    text-align: center;
+    margin-top: 10px;
+}
+
+#closeModal {
+    position: absolute;
+    top: 5px;
+    right: 15px;
+    font-size: 30px;
+    cursor: pointer;
+    color: #888;
+}
+
+#carousel-controls button {
+    padding: 8px 15px;
+    font-size: 16px;
+    margin: 0 10px;
+    cursor: pointer;
+    border: none;
+    background-color: #2e2e2e;
+    color: white;
+    border-radius: 5px;
+}
+
+#carousel-controls button:hover {
+    background-color: #475243;
+}
+
+#modalAddToCart {
+    padding: 10px 16px;
+    margin-top: 10px;
+    background-color: #2e2e2e;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+#modalAddToCart:hover {
+    background-color: #475243;
+}
+
+#modal-details p {
+    margin: 5px 0;
+    font-size: 13px;
+}
+
+#modal-details strong {
+    font-size: 13px;
+}
+
+/* Ensure all buttons inside the modal are consistent */
+#modal #carousel-controls button,
+#modal #modalAddToCart {
+    font-size: 14px;
+}
+
+
+#carousel-controls button {
+    padding: 8px 15px;
+    font-size: 16px;
+    margin: 0 10px;
+    cursor: pointer;
+    border: none;
+    background-color: #2e2e2e;
+    color: white;
+    border-radius: 5px;
+}
+
+#carousel-controls button:hover {
+    background-color: #475243;
+}
+
+
+
+.add-to-cart {
+    background-color: #2e2e2e;         
+    color: #fff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: background-color 0.3s ease, transform 0.2s ease;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.add-to-cart:hover {
+    background-color: #2e2e2e;
+    transform: translateY(-2px);
+}
+
+.add-to-cart:active {
+    background-color: #2e2e2e;
+    transform: scale(0.98);
+}
+
+.cartButton, .accButton {
+    background-color: #2e2e2e;
+    color: white;
+    border: none;
+    font-weight: bold;
+    padding: 10px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+}
+.cartButton:hover, .accButton:hover {
+    background-color: #ffffff8d;
+}
+.cartButton:active, .accButton:active {
+    background-color: #ffffff8d;
+    transform: scale(0.98);
+}
+
+@media (max-width: 768px) {
+    .main { margin-left: 0; padding: 130px 10px 40px; }
+    .card { width: 100%; }
+    .header-container {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .right-section {
         width: 100%;
-        z-index: 1000;
-        position: fixed;
-        top: 0;
-    }
-    
-    footer {
-        padding: 3px 0; 
-        background-color: #2e2e2e;
-        color: white;
-        text-align: center;
-        left: 0;
-        width: 100%;
-        z-index: 1000;
-    } 
-
-    
-
-     input[type="text"] {
-        padding: 2px 8px;
-        border: 1px solid #ddd;
-        border-radius: 5px;
-        font-size: 12px;
-        width: 200px;
-    }
-    input[type="text"]:focus {
-        border-color: #2e2e2e;
-        outline: none;
-    }
-    input[type="submit"]{
-        padding: 10px 15px;
-        color: #2d2d2d;
-        border: none;
-        border-radius: 5px;
-        cursor: pointer;
-    }
-    input[type="submit"]:hover {
-        background-color: #475243;
-        cursor: pointer;
-    } 
-    
-    .sidenav {
-        position: fixed;
-        top: 0;
-        left: 0;
-        height: 100vh;
-        width: 180px;
-        background-color: #2e2e2e;
-        padding-top: 50px;
-        overflow-x: hidden;
-        z-index: 2000;
-        font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    }
-    .sidenav a {
-        padding: 10px 15px;
-        text-decoration: none;
-        font-size: 18px;
-        color: white;
-        display: block;
-    }
-    .sidenav a:hover {
-        background-color: rgba(255, 255, 255, 0.14);
-        transform: scale(1.05);
-        transition: transform 0.2s;
-    }
-    .main {
-        margin-left: 210px;
-        padding: 100px 20px 40px;
-        box-sizing: border-box;
-        flex: 1;
-    }
-    .logo { 
-        width: 150px; margin: 0 auto; display: block; }
-    .container {
-        display: flex;
         flex-wrap: wrap;
-        gap: 20px;
-    }
-    .card {
-        border: 1px solid #ddd;
-        padding: 20px;
-        border-radius: 10px;
-        width: calc(33.33% - 20px);
-        box-sizing: border-box;
-        cursor: pointer;
-        transition: transform 0.2s ease;
-    }
-    .card:hover { transform: scale(1.03); }
-    .card img { width: 100%; height: auto; }
-    .price { font-weight: bold; color: #d9534f; }
-
-    #modal {
-        display: none;
-        position: fixed;
-        top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        width: 80%;
-        max-width: 900px;
-        background: #fff;
-        padding: 30px;
-        box-shadow: 0 0 15px rgba(0,0,0,0.6);
-        border-radius: 12px;
-        z-index: 5000;
-        text-align: center;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-    }
-    #modal img {
-        width: 100%;
-        max-height: 400px;
-        object-fit: contain;
-        border-radius: 8px;
-    }
-    #closeModal {
-        position: absolute;
-        top: 15px;
-        right: 20px;
-        font-size: 28px;
-        cursor: pointer;
-        color: #555;
-    }
-    #carousel-controls button {
-        padding: 8px 15px;
-        font-size: 16px;
-        margin: 0 10px;
-        cursor: pointer;
-        border: none;
-        background-color: #2e2e2e;
-        color: white;
-        border-radius: 5px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-    }
-    #carousel-controls button:hover {
-        background-color: #475243;
-    }
-    #modalAddToCart {
-        padding: 10px 16px;
+        justify-content: space-between;
         margin-top: 10px;
-        background-color: #2e2e2e;
-        color: white;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        transition: background-color 0.2s;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
     }
-    
-    #modalAddToCart:hover {
-        background-color: #475243;
-    }
-    
-
-    @media (max-width: 768px) {
-        .main { margin-left: 0; padding: 100px 10px 40px; }
-        .card { width: 100%; }
-        .header-container {
-            flex-direction: column;
-            align-items: flex-start;
-        }
-    
-        .right-section {
-            width: 100%;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            margin-top: 10px;
-        }
-    
-        .main {
-            margin-left: 0;
-            padding: 130px 10px 40px;
-        }
-    }
-    
-    .add-to-cart {
-        background-color: #2e2e2e;         
-        color: #fff;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 6px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        margin-top: 10px;
-        transition: background-color 0.3s ease, transform 0.2s ease;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-    }
-    
-    .add-to-cart:hover {
-        background-color: #2e2e2e;
-        transform: translateY(-2px);
-    }
-    
-    .add-to-cart:active {
-        background-color: #2e2e2e;
-        transform: scale(0.98);
-    }
-    .cartButton, .accButton {
-        background-color: #2e2e2e;
-        color: white;
-        border: none;
-        font-weight: bold;
-        padding: 10px 20px;
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 16px;
-    }
-    .cartButton:hover, .accButton:hover {
-        background-color: #ffffff8d;
-    }
-    .cartButton:active, .accButton:active {
-        background-color: #ffffff8d;
-        transform: scale(0.98);
-    }
+}
