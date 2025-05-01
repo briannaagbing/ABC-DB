@@ -1,266 +1,134 @@
-html, body { 
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
-    margin: 0; 
-    padding: 0; 
-    font-size: 18px;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-}
+/* --- General, Header, Sidenav, Footer Styles (Keep as before) --- */
+        html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
+        body { display: flex; flex-direction: column; min-height: 100vh; }
+        header { background-color: #2e2e2e; color: white; padding: 15px 20px; position: sticky; top: 0; width: 100%; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; }
+        .header-left { } .header-right { display: flex; align-items: center; gap: 15px; }
+        header input[type="text"] { padding: 8px 12px; border: 1px solid #555; border-radius: 5px; font-size: 14px; width: 200px; background-color: #444; color: white; }
+        header input[type="text"]:focus { border-color: #eee; outline: none; background-color: #555; }
+        .cartButton, .accButton { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
+        .cartButton i, .accButton i { font-size: 1.2em; } .cartButton:hover, .accButton:hover { background-color: rgba(255, 255, 255, 0.1); } .cartButton:active, .accButton:active { background-color: rgba(255, 255, 255, 0.2); transform: scale(0.98); }
+        .sidenav { position: fixed; top: 0; left: 0; height: 100%; width: 180px; background-color: #2e2e2e; padding-top: 20px; overflow-y: auto; overflow-x: hidden; z-index: 1999; border-right: 1px solid #444; } .sidenav .logo-container { padding: 10px 15px 20px 15px; text-align: center; } .sidenav .logo { max-width: 80%; height: auto; } .sidenav a { padding: 12px 15px; text-decoration: none; font-size: 16px; color: white; display: block; transition: background-color 0.2s ease, transform 0.2s ease; } .sidenav a:hover { background-color: rgba(255, 255, 255, 0.14); transform: translateX(5px); } .sidenav a.active { background-color: rgba(255, 255, 255, 0.2); font-weight: bold; }
+        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; width: 100%; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; }
 
-header {
-    background-color: #2e2e2e;
-    color: white;
-    text-align: center;
-    padding: 30px 0;
-    position: sticky; /* Changed fixed to sticky */
-    top: 0;
-    width: 100%;
-    z-index: 1000;
-}
+        /* --- Main Content & Card Grid --- */
+        .main { margin-left: 180px; padding: 30px 20px 60px 20px; box-sizing: border-box; flex: 1; margin-top: 60px; /* Adjust if header height changes */ }
+        .main h1 { margin-bottom: 25px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; }
 
-footer {
-    padding: 3px 0; 
-    background-color: #2e2e2e;
-    color: white;
-    text-align: center;
-    width: 100%;
-    z-index: 1000;
-    position: relative; /* Changed fixed to relative */
-} 
+        .container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 25px;
+        }
 
-input[type="text"] {
-    padding: 2px 8px;
-    border: 1px solid #ddd;
-    border-radius: 5px;
-    font-size: 12px;
-    width: 200px;
-}
-input[type="text"]:focus {
-    border-color: #2e2e2e;
-    outline: none;
-}
-input[type="submit"] {
-    padding: 10px 15px;
-    color: #2d2d2d;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-}
-input[type="submit"]:hover {
-    background-color: #475243;
-    cursor: pointer;
-} 
+        .card {
+            border: 1px solid #ddd;
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex; /* Use flexbox for layout */
+            flex-direction: column; /* Stack vertically */
+            overflow: hidden; /* Prevent content spillover */
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
 
-.sidenav {
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100%;
-    width: 180px;
-    background-color: #2e2e2e;
-    padding-top: 50px;
-    overflow-x: hidden;
-    z-index: 2000;
-    font-family: 'San Francisco Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-}
-.sidenav a {
-    padding: 10px 15px;
-    text-decoration: none;
-    font-size: 18px;
-    color: white;
-    display: block;
-}
-.sidenav a:hover {
-    background-color: rgba(255, 255, 255, 0.14);
-    transform: scale(1.05);
-    transition: transform 0.2s;
-}
+        .card img {
+        object-fit: contain;
+        object-position: center;
+        }
 
-.main {
-    margin-left: 210px;
-    padding: 100px 20px 40px;
-    box-sizing: border-box;
-    flex-grow: 1;
-}
+         .card h3 {
+            font-size: 1.1em;
+            margin-bottom: 8px;
+            color: #333;
+            /* Handle long text */
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-height: 1.2em; /* Ensure min height */
+         }
 
-.container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
-}
-.card {
-    border: 1px solid #ddd;
-    padding: 20px;
-    border-radius: 10px;
-    width: calc(33.33% - 20px);
-    box-sizing: border-box;
-    cursor: pointer;
-    transition: transform 0.2s ease;
-}
-.card:hover { transform: scale(1.03); }
-.card img { width: 100%; height: auto; }
-.price { font-weight: bold; color: #d9534f; }
+        .price {
+            font-weight: bold;
+            color: #d9534f;
+            font-size: 1.1em;
+            margin-bottom: 12px;
+         }
 
-#modal {
-    display: none;  /* Initially hidden */
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;  /* Full-screen height for the modal */
-    background-color: rgba(0, 0, 0, 0.5);  /* Semi-transparent background */
-    z-index: 1000;  /* Ensure modal appears above other content */
-    overflow: auto;  /* Allow scrolling when modal content exceeds screen size */
-}
-
-#modal-content {
-    background-color: white;
-    margin: 5% auto;
-    padding: 20px;
-    border: 1px solid #888;
-    width: 80%;
-    max-height: 80vh;  /* Maximum height relative to the viewport */
-    overflow-y: auto;  /* Enable vertical scrolling within the content */
-    border-radius: 8px;
-}
-
-#carouselImage {
-    width: 100%;
-    height: auto;
-}
-
-#carousel-controls {
-    text-align: center;
-    margin-top: 10px;
-}
-
-#closeModal {
-    position: absolute;
-    top: 5px;
-    right: 15px;
-    font-size: 30px;
-    cursor: pointer;
-    color: #888;
-}
-
-#carousel-controls button {
-    padding: 8px 15px;
-    font-size: 16px;
-    margin: 0 10px;
-    cursor: pointer;
-    border: none;
-    background-color: #2e2e2e;
-    color: white;
-    border-radius: 5px;
-}
-
-#carousel-controls button:hover {
-    background-color: #475243;
-}
-
-#modalAddToCart {
-    padding: 10px 16px;
-    margin-top: 10px;
-    background-color: #2e2e2e;
-    color: white;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-#modalAddToCart:hover {
-    background-color: #475243;
-}
-
-#modal-details p {
-    margin: 5px 0;
-    font-size: 13px;
-}
-
-#modal-details strong {
-    font-size: 13px;
-}
-
-/* Ensure all buttons inside the modal are consistent */
-#modal #carousel-controls button,
-#modal #modalAddToCart {
-    font-size: 14px;
-}
+        .add-to-cart {
+            background-color: #2e2e2e; color: #fff; border: none; padding: 10px 15px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.3s ease, transform 0.2s ease; width: 100%;
+            margin-top: auto; /* Push to bottom */
+        }
+        .add-to-cart:hover { background-color: #475243; transform: scale(1.03); }
+        .add-to-cart:active { background-color: #1a1a1a; transform: scale(0.98); }
 
 
-#carousel-controls button {
-    padding: 8px 15px;
-    font-size: 16px;
-    margin: 0 10px;
-    cursor: pointer;
-    border: none;
-    background-color: #2e2e2e;
-    color: white;
-    border-radius: 5px;
-}
+        /* --- Modal Styles --- */
+        #modal {
+            display: none; /* Default: hidden. JS sets to 'flex' */
+            position: fixed;
+            z-index: 9999; /* Increased z-index */
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75); /* Slightly darker */
 
-#carousel-controls button:hover {
-    background-color: #475243;
-}
+            /* Flexbox Centering (CRITICAL) */
+            justify-content: center; /* Horizontal Center */
+            align-items: center;    /* Vertical Center */
+            /* Centering depends on parent (this element) having display: flex */
+
+            overflow: hidden; /* Prevent body scroll when modal is open */
+            opacity: 1; /* Explicitly ensure it's not transparent */
+            visibility: visible; /* Explicitly ensure it's visible */
+            transition: opacity 0.2s ease; /* Optional: fade effect */
+        }
+
+        #modal-content {
+            background-color: #fff;
+            width: 90%;
+            max-width: 650px;
+            max-height: 85vh;
+            overflow-y: auto; /* Enable scroll *within* the content box */
+            overflow-x: hidden;
+            border-radius: 10px;
+            padding: 25px;
+            position: relative; /* Needed for absolute positioning of close button */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+
+             /* Scrollbar Styling */
+            scrollbar-width: thin; scrollbar-color: #555 #e0e0e0;
+             /* Explicit visibility/opacity/transform defaults */
+             opacity: 1;
+             visibility: visible;
+             transform: none; /* Reset any potential transforms */
+        }
+        #modal-content::-webkit-scrollbar { width: 8px; }
+        #modal-content::-webkit-scrollbar-thumb { background-color: #555; border-radius: 4px; }
+        #modal-content::-webkit-scrollbar-track { background-color: #f0f0f0; }
+
+        #closeModal { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; color: #888; cursor: pointer; line-height: 1; transition: color 0.2s ease; background: none; border: none; padding: 0;}
+        #closeModal:hover { color: #333; }
+
+        #carouselImage { width: 100%; max-height: 350px; object-fit: contain; display: block; margin: 0 auto 15px auto; border-radius: 5px; border: 1px solid #eee; }
+        #carousel-controls { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        #carousel-controls button { padding: 8px 20px; font-size: 14px; cursor: pointer; border: none; background-color: #eee; color: #333; border-radius: 5px; transition: background-color 0.2s ease; }
+        #carousel-controls button:hover { background-color: #ddd; }
+        #modal-details { margin-top: 15px; text-align: left; border-top: 1px solid #eee; padding-top: 15px; }
+        #modal-details p { margin-bottom: 10px; line-height: 1.5; } #modal-details strong { color: #555; }
+        #modalPrice { font-weight: bold; color: #d9534f; font-size: 1.2em; } #modalDimension, #modalFeatures { color: #444; }
+        #modalAddToCart { padding: 12px 20px; margin-top: 20px; background-color: #2e2e2e; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background-color 0.2s, transform 0.1s; font-size: 16px; font-weight: bold; width: 100%; }
+        #modalAddToCart:hover { background-color: #475243; } #modalAddToCart:active { transform: scale(0.98); }
 
 
-
-.add-to-cart {
-    background-color: #2e2e2e;         
-    color: #fff;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    margin-top: 10px;
-    transition: background-color 0.3s ease, transform 0.2s ease;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-}
-
-.add-to-cart:hover {
-    background-color: #2e2e2e;
-    transform: translateY(-2px);
-}
-
-.add-to-cart:active {
-    background-color: #2e2e2e;
-    transform: scale(0.98);
-}
-
-.cartButton, .accButton {
-    background-color: #2e2e2e;
-    color: white;
-    border: none;
-    font-weight: bold;
-    padding: 10px 20px;
-    border-radius: 5px;
-    cursor: pointer;
-    font-size: 16px;
-}
-.cartButton:hover, .accButton:hover {
-    background-color: #ffffff8d;
-}
-.cartButton:active, .accButton:active {
-    background-color: #ffffff8d;
-    transform: scale(0.98);
-}
-
-@media (max-width: 768px) {
-    .main { margin-left: 0; padding: 130px 10px 40px; }
-    .card { width: 100%; }
-    .header-container {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .right-section {
-        width: 100%;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        margin-top: 10px;
-    }
-}
+        /* --- Responsive Styles (Keep as before) --- */
+         @media (max-width: 768px) { .sidenav { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid #444; display: flex; overflow-x: auto; padding-top: 0; } .sidenav .logo-container { display: none; } .sidenav a { padding: 10px 12px; white-space: nowrap; border-right: 1px solid #444; } .sidenav a:last-child { border-right: none; } .sidenav a:hover { transform: none; } .main { margin-left: 0; padding: 20px 15px 40px 15px; margin-top: 0; } header { padding: 10px 15px; flex-direction: column; align-items: stretch; position: static; } .header-right { margin-top: 10px; justify-content: space-between; width: 100%; } header input[type="text"] { width: auto; flex-grow: 1; margin-right: 10px; } .cartButton, .accButton { padding: 8px 10px; } .container { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } .card img { height: 150px; } #modal-content { width: 95%; max-height: 90vh; padding: 15px; } #carouselImage { max-height: 250px; } }
+         @media (max-width: 480px) { .container { grid-template-columns: 1fr; } .card img { height: 180px; } header input[type="text"] { font-size: 13px; } .cartButton, .accButton { font-size: 14px; } .cartButton i, .accButton i { font-size: 1.1em; } #modal-content { padding: 10px; } #closeModal { font-size: 24px; top: 5px; right: 10px; } #carousel-controls button { padding: 6px 15px; font-size: 13px;} #modalAddToCart { padding: 10px 15px; font-size: 15px; } }
