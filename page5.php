@@ -52,7 +52,7 @@ try {
         /* --- General, Header, Sidenav, Footer Styles (Keep as before) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         body { display: flex; flex-direction: column; min-height: 100vh; }
-        header { background-color: #2e2e2e; color: white; padding: 15px 20px; position: sticky; top: 0; width: 100%; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; }
+        header { background-color: #2e2e2e; color: white; padding: 15px 20px; position: fixed; top: 0; width: 100%; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; }
         .header-left { } .header-right { display: flex; align-items: center; gap: 15px; }
         header input[type="text"] { padding: 8px 12px; border: 1px solid #555; border-radius: 5px; font-size: 14px; width: 200px; background-color: #444; color: white; }
         header input[type="text"]:focus { border-color: #eee; outline: none; background-color: #555; }

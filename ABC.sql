@@ -23,8 +23,7 @@ CREATE TABLE UserTable (
   Date_of_birth DATE NOT NULL
 );
 
-ALTER TABLE UserTable MODIFY COLUMN User_ID INT AUTO_INCREMENT;
-
+ALTER TABLE UserTable ADD COLUMN Profile_Picture VARCHAR(255) NULL DEFAULT NULL;
 DROP TABLE UserTable;
 DROP TABLE AddressTable;
 DROP TABLE OrderTable;
@@ -284,6 +283,10 @@ SELECT COUNT(*) AS TotalProducts
 FROM ProductTable;
 
 SELECT * FROM ProductTable;
+
+UPDATE ProductTable
+SET Product_name = 'CFExpress Type B (ProGrade Digital, SanDisk Extreme' 
+WHERE Product_ID = 'AC1101';
 
 -- DROP TABLE ProductTable;
 -- DROP DATABASE ABC_DB;
@@ -575,8 +578,76 @@ INSERT INTO DescriptionTable (Desc_ID, Category_ID, Product_ID, Dimension, Featu
 
 
 
+CREATE TABLE IF NOT EXISTS CartTable (
+  Cart_ID INT PRIMARY KEY AUTO_INCREMENT COMMENT 'Unique identifier for the cart entry',
+  User_ID INT NOT NULL COMMENT 'Foreign key linking to the user',
+  Product_ID VARCHAR(8) NOT NULL COMMENT 'Foreign key linking to the product (ensure type matches ProductTable)',
+  Quantity INT NOT NULL DEFAULT 1 COMMENT 'Quantity of the product in the cart',
+  Added_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'When the item was added/updated',
+
+  -- Ensure a user has only one entry per product (update quantity instead)
+  UNIQUE KEY uq_user_product (User_ID, Product_ID),
+
+  -- Foreign Keys with Cascade options (adjust ON DELETE as needed)
+  FOREIGN KEY (User_ID) REFERENCES UserTable (User_ID) ON DELETE CASCADE,
+  FOREIGN KEY (Product_ID) REFERENCES ProductTable (Product_ID) ON DELETE CASCADE
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Shopping Cart Items';
 
 
+-- Make sure you are using the correct database
+USE ABC_DB;
+
+-- --------------------------------------------------------
+-- Table structure for table `Orders`
+-- Stores one record per complete order (header information)
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS Orders (
+    OrderID INT AUTO_INCREMENT PRIMARY KEY COMMENT 'Unique identifier for the order',
+    User_ID INT NOT NULL COMMENT 'Foreign key linking to the user who placed the order',
+    OrderDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Timestamp when the order was placed',
+    TotalAmount DECIMAL(10, 2) NOT NULL COMMENT 'Total cost of the order',
+    ShipName VARCHAR(100) NOT NULL COMMENT 'Recipient full name for shipping',
+    ShipAddress VARCHAR(255) NOT NULL COMMENT 'Recipient street address for shipping',
+    ShipCity VARCHAR(50) NOT NULL COMMENT 'Recipient city for shipping',
+    ShipState VARCHAR(50) NOT NULL COMMENT 'Recipient state/province for shipping',
+    ShipZip VARCHAR(20) NOT NULL COMMENT 'Recipient zip/postal code for shipping',
+    ShipCountry VARCHAR(50) NOT NULL COMMENT 'Recipient country for shipping',
+    OrderStatus VARCHAR(50) NOT NULL DEFAULT 'Processing' COMMENT 'Current status of the order (e.g., Processing, Shipped, Delivered, Cancelled)',
+    PaymentMethod VARCHAR(50) NOT NULL COMMENT 'Payment method used for the order',
+
+    -- Foreign Key constraint to link to UserTable
+    -- Changed ON DELETE SET NULL to ON DELETE RESTRICT because Orders.User_ID is NOT NULL
+    FOREIGN KEY (User_ID) REFERENCES UserTable (User_ID)
+        ON DELETE RESTRICT  -- Prevents deleting a user if they have orders
+        ON UPDATE CASCADE   -- If User_ID in UserTable changes (unlikely for PK), update it here
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Stores main order header information';
+
+
+-- --------------------------------------------------------
+-- Table structure for table `OrderItems`
+-- Stores individual product lines belonging to an order
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS OrderItems (
+    OrderItemID INT AUTO_INCREMENT PRIMARY KEY COMMENT 'Unique identifier for the order item line',
+    OrderID INT NOT NULL COMMENT 'Foreign key linking to the Orders table',
+    ProductID VARCHAR(8) NOT NULL COMMENT 'Foreign key linking to the product (Matches ProductTable Product_ID type)',
+    Quantity INT NOT NULL COMMENT 'Quantity of this specific product ordered',
+    PricePerItem DECIMAL(10, 2) NOT NULL COMMENT 'Price of the product at the time the order was placed',
+
+    -- Foreign Key constraint to link to Orders table
+    -- ON DELETE CASCADE: If the main order is deleted, delete all its associated items.
+    FOREIGN KEY (OrderID) REFERENCES Orders (OrderID) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    -- Foreign Key constraint to link to ProductTable
+    -- ON DELETE RESTRICT: Prevent deleting a product if it exists in any completed order item.
+    -- Change to SET NULL if you want to keep the order item record but remove the link if product deleted (requires ProductID to allow NULL).
+    FOREIGN KEY (ProductID) REFERENCES ProductTable (Product_ID) ON DELETE RESTRICT ON UPDATE CASCADE
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Stores individual items within each order';
 
 
 
