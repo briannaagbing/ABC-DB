@@ -288,7 +288,7 @@ $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_messa
                                 $subtotal = ($item['Quantity'] ?? 0) * ($item['PricePerItem'] ?? 0);
                             ?>
                             <tr>
-                                <td><?= htmlspecialchars($item['ProductID'] ?? 'N/A') ?></td>
+                                <td><?= htmlspecialchars($item['Product_ID'] ?? 'N/A') ?></td>
                                 <td><?= htmlspecialchars($item['Product_name'] ?? 'N/A') ?></td>
                                 <td class="text-center"><?= htmlspecialchars($item['Quantity'] ?? 0) ?></td>
                                 <td class="text-end">₱<?= number_format((float)($item['PricePerItem'] ?? 0), 2) ?></td>
