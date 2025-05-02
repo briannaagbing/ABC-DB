@@ -102,7 +102,8 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         .nav-button i { font-size: 1.2em; }
         .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
 
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; /* Original Width */ background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        /* Sidenav */
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
         .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
         .sidenav .logo { max-width: 70%; height: auto; }
         .sidenav-links { flex-grow: 1; overflow-y: auto; }
@@ -111,7 +112,10 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
         .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
-        .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .ask-us-section, .sidenav .about-section, .sidenav .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .ask-us-section a, .sidenav .about-section a { color: #adb5bd; }
+        .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d; }
+        .sidenav .ask-us-section a.active, .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2; font-weight: bold; }
         .sidenav .logout-section a { color: #ffc107; }
         .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
 
@@ -198,7 +202,19 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         }
         ?>
     </div>
-    <div class="logout-section">
+    <div class="ask-us-section">
+         <a href="contact.php" title="Ask Us" class="<?= ($currentPage === 'contact.php') ? 'active' : '' ?>">
+             <i class="bi bi-question-circle-fill"></i>
+             <span>Ask Us</span>
+        </a>
+    </div>
+    <div class="about-section">
+         <a href="abcdb.php" title="About Us" class="<?= ($currentPage === 'abcdb.php') ? 'active' : '' ?>">
+             <i class="bi bi-info-circle-fill"></i>
+             <span>About Us</span>
+        </a>
+    </div>
+<div class="logout-section">
         <a href="logout.php" title="Logout">
              <i class="bi bi-box-arrow-right"></i>
              <span>Logout</span>

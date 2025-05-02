@@ -649,5 +649,19 @@ CREATE TABLE IF NOT EXISTS OrderItems (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Stores individual items within each order';
 
+CREATE TABLE IF NOT EXISTS ContactMessages (
+    MessageID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL COMMENT 'FK to UserTable',
+    UserEmail VARCHAR(100) NOT NULL COMMENT 'User email at time of submission',
+    Subject VARCHAR(255) NOT NULL,
+    Message TEXT NOT NULL,
+    SubmittedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    Status VARCHAR(50) NOT NULL DEFAULT 'New' COMMENT 'e.g., New, Read, Responded, Closed',
+    AdminNotes TEXT NULL COMMENT 'Optional notes from admin',
+
+    -- Add foreign key if desired (recommended)
+    FOREIGN KEY (UserID) REFERENCES UserTable(User_ID) ON DELETE CASCADE -- Or SET NULL? Decide based on requirements
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Stores messages sent by users via contact form';
 
 

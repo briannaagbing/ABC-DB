@@ -21,12 +21,13 @@ $pass = "";    // Use a strong password in production
 // --- Define Page Categories and Icons for Sidenav ---
 $categories = [ "Action Camera" => "page1.php", "Digital Camera" => "page2.php", "Film Camera" => "page3.php", "Professional Camera" => "page4.php", "Studio and Broadcast" => "page5.php", "Accessories" => "page6.php" ];
 $category_icons = [ "Action Camera" => "bi bi-camera-video", "Digital Camera" => "bi bi-camera", "Film Camera" => "bi bi-film", "Professional Camera" => "bi bi-camera-reels", "Studio and Broadcast" => "bi bi-camera-video-fill", "Accessories" => "bi bi-box", "Default" => "bi bi-tag-fill" ];
-$currentPage = basename($_SERVER['PHP_SELF']);
+$currentPage = basename($_SERVER['PHP_SELF']); // checkout.php
 // --- End Sidenav Data ---
 
 $totalAmount = 0.00;
 $detailedCartItems = [];
 $message = '';
+$dbError = ''; // Initialize DB error message
 $userId = $_SESSION['user_id'];
 $pdo = null;
 
@@ -40,7 +41,7 @@ try {
     // --- Fetch Cart Items and Product Details (from CartTable) ---
     $stmt = $pdo->prepare("
         SELECT
-            c.Product_ID, c.Quantity, pt.Product_name AS ProductName, pt.Price AS ProductPrice
+            c.Product_ID, c.Quantity, pt.Product_name AS ProductName, pt.Price AS ProductPrice, pt.Stock
         FROM CartTable c
         JOIN ProductTable pt ON c.Product_ID = pt.Product_ID
         WHERE c.User_ID = ?
@@ -48,27 +49,77 @@ try {
     $stmt->execute([$userId]);
     $detailedCartItems = $stmt->fetchAll();
 
-    // --- Calculate Total Amount ---
+    // --- Calculate Total Amount & Check Stock ---
+    $cartIsEmptyOrInvalid = true; // Assume empty/invalid initially
     if (!empty($detailedCartItems)) {
+        $validItems = []; // Store items that are actually in stock
         foreach ($detailedCartItems as $item) {
-            if (isset($item['ProductPrice'], $item['Quantity']) && is_numeric($item['ProductPrice']) && is_numeric($item['Quantity'])) {
-                $totalAmount += $item['ProductPrice'] * $item['Quantity'];
+            $stock = $item['Stock'] ?? 0;
+            $quantityInCart = $item['Quantity'] ?? 0;
+
+            // Only consider items that are in stock and have a valid quantity
+            if ($stock > 0 && $quantityInCart > 0) {
+                // Ensure quantity doesn't exceed stock for calculation
+                $quantityToCalculate = min($quantityInCart, $stock);
+                if (isset($item['ProductPrice']) && is_numeric($item['ProductPrice'])) {
+                    $totalAmount += $item['ProductPrice'] * $quantityToCalculate;
+                    $validItems[] = $item; // Add to valid items list
+                    $cartIsEmptyOrInvalid = false; // Found at least one valid item
+                } else {
+                    error_log("Invalid price for User {$userId}, Product " . ($item['Product_ID'] ?? 'Unknown'));
+                }
             } else {
-                error_log("Invalid price or quantity for User {$userId}, Product " . ($item['Product_ID'] ?? 'Unknown'));
+                 // Item is out of stock or quantity is invalid, don't add to total or valid list
+                 error_log("Item out of stock or invalid quantity for User {$userId}, Product " . ($item['Product_ID'] ?? 'Unknown'));
             }
         }
-    } else {
-         // If cart is empty and it's not already a POST request trying to checkout,
-         // maybe redirect back to cart page with a message? Optional.
-         if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-             // header("Location: userCart.php?message=empty");
-             // exit;
-         }
+        // Update detailedCartItems to only contain items that were valid for checkout
+        $detailedCartItems = $validItems;
+        if(empty($detailedCartItems)) {
+             $cartIsEmptyOrInvalid = true; // If all items were out of stock
+             $message = "Your cart contains items that are currently out of stock. Please update your cart.";
+        }
+
+    }
+
+    // If cart is effectively empty after stock check, redirect or show message
+    if ($cartIsEmptyOrInvalid && $_SERVER["REQUEST_METHOD"] !== "POST") {
+        // Optional: Redirect back to cart if it's empty before POST
+        // $_SESSION['cart_message'] = "Your cart is empty or contains only out-of-stock items.";
+        // header("Location: userCart.php");
+        // exit;
     }
 
 
     // --- Handle Checkout Form Submission ---
     if ($_SERVER["REQUEST_METHOD"] == "POST") {
+
+        // Re-fetch cart items inside POST to ensure data is current before processing
+        $stmt->execute([$userId]);
+        $detailedCartItems = $stmt->fetchAll();
+        $totalAmount = 0; // Recalculate total based on current cart state
+        $validItems = [];
+        $cartIsEmptyOrInvalid = true;
+        if (!empty($detailedCartItems)) {
+             foreach ($detailedCartItems as $item) {
+                 $stock = $item['Stock'] ?? 0;
+                 $quantityInCart = $item['Quantity'] ?? 0;
+                 if ($stock > 0 && $quantityInCart > 0) {
+                     $quantityToCalculate = min($quantityInCart, $stock);
+                     if (isset($item['ProductPrice']) && is_numeric($item['ProductPrice'])) {
+                         $totalAmount += $item['ProductPrice'] * $quantityToCalculate;
+                         // Add quantity used for calculation to the item array for order insertion
+                         $item['QuantityForOrder'] = $quantityToCalculate;
+                         $validItems[] = $item;
+                         $cartIsEmptyOrInvalid = false;
+                     }
+                 }
+             }
+             $detailedCartItems = $validItems; // Use only valid items for order
+             if(empty($detailedCartItems)) $cartIsEmptyOrInvalid = true;
+        }
+        // --- End re-fetch and recalculation ---
+
 
         $name = htmlspecialchars(trim($_POST['name'] ?? ''));
         $address = htmlspecialchars(trim($_POST['address'] ?? ''));
@@ -78,8 +129,8 @@ try {
         $country = htmlspecialchars(trim($_POST['country'] ?? ''));
         $paymentMethod = htmlspecialchars(trim($_POST['payment-method'] ?? ''));
 
-        // Check if required fields are filled AND cart is not empty
-        if ($name && $address && $city && $zip && $country && $paymentMethod && !empty($detailedCartItems)) {
+        // Check if required fields are filled AND cart is NOT effectively empty
+        if ($name && $address && $city && $zip && $country && $paymentMethod && !$cartIsEmptyOrInvalid) {
 
             $paymentSuccessful = true; // <<< Placeholder for payment gateway integration
 
@@ -92,16 +143,27 @@ try {
                     $orderStmt->execute([$userId, $totalAmount, $name, $address, $city, $state, $zip, $country, $paymentMethod]);
                     $newOrderId = $pdo->lastInsertId();
 
-                    // Create OrderItems Records
+                    // Create OrderItems Records using the validated quantities
                     $orderItemsStmt = $pdo->prepare("INSERT INTO OrderItems (OrderID, ProductID, Quantity, PricePerItem) VALUES (?, ?, ?, ?)");
-                    foreach ($detailedCartItems as $item) {
-                        $productId = $item['Product_ID'] ?? null; $quantity = $item['Quantity'] ?? 0; $price = $item['ProductPrice'] ?? 0;
-                        if ($productId && $quantity > 0 && is_numeric($price)) {
-                            $orderItemsStmt->execute([$newOrderId, $productId, $quantity, $price]);
-                            // Optionally decrease stock here if doing it on order placement
-                            // $stockUpdateStmt = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - ?) WHERE Product_ID = ?");
-                            // $stockUpdateStmt->execute([$quantity, $productId]);
-                        } else { error_log("Skipping invalid item for Order #{$newOrderId}: Product={$productId}, Qty={$quantity}, Price={$price}"); }
+                    $stockUpdateStmt = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - :quantity) WHERE Product_ID = :productId"); // Prepare stock update
+
+                    foreach ($detailedCartItems as $item) { // Loop through VALID items only
+                        $productId = $item['Product_ID'] ?? null;
+                        $quantityForOrder = $item['QuantityForOrder'] ?? 0; // Use the quantity validated against stock
+                        $price = $item['ProductPrice'] ?? 0;
+
+                        if ($productId && $quantityForOrder > 0 && is_numeric($price)) {
+                            // Insert into OrderItems
+                            $orderItemsStmt->execute([$newOrderId, $productId, $quantityForOrder, $price]);
+
+                            // Decrease stock right after adding item to order (within transaction)
+                            $stockUpdateStmt->execute([':quantity' => $quantityForOrder, ':productId' => $productId]);
+                            if ($stockUpdateStmt->rowCount() == 0) {
+                                 error_log("Stock update had no effect during order placement: Prod={$productId} Ord={$newOrderId}. Might indicate race condition or missing product.");
+                                 // Consider throwing an exception here if strict stock control is needed
+                                 // throw new Exception("Stock update failed for product {$productId}.");
+                            }
+                        } else { error_log("Skipping invalid item during order insertion: Order #{$newOrderId}: Product={$productId}, Qty={$quantityForOrder}, Price={$price}"); }
                     }
 
                     // Clear User's Cart from CartTable
@@ -111,15 +173,15 @@ try {
                     // Commit transaction
                     $pdo->commit();
 
-                    // Set Success Message & Clear Local Data (for display on this page load)
+                    // Set Success Message & Clear Local Data
                     $message = "Thank you, " . htmlspecialchars($name) . "! Your Order #{$newOrderId} has been placed successfully.";
-                    $detailedCartItems = []; // Clear local array
-                    $totalAmount = 0.00;     // Clear local total
+                    $detailedCartItems = []; // Clear local array for display
+                    $totalAmount = 0.00;     // Clear local total for display
                     // Optional: Redirect to a dedicated success page
                     // header("Location: order_success.php?orderId=" . $newOrderId);
                     // exit;
 
-                } catch (PDOException $orderError) {
+                } catch (Exception $orderError) { // Catch PDOException or general Exception
                     $pdo->rollBack();
                     error_log("Order Processing Error for User {$userId}, OrderID attempt " . ($newOrderId ?? 'N/A') . ": " . $orderError->getMessage());
                     $message = "There was an error processing your order (Code: DB-PROC). Please try again or contact support. Details: " . $orderError->getMessage();
@@ -128,20 +190,21 @@ try {
                 $message = "Payment failed. Please check your payment details and try again.";
             }
 
-        } elseif (empty($detailedCartItems) && $_SERVER["REQUEST_METHOD"] == "POST") { // Check if cart was empty *on submission*
-            $message = "Your cart is empty. Cannot place an order.";
+        } elseif ($cartIsEmptyOrInvalid && $_SERVER["REQUEST_METHOD"] == "POST") {
+            $message = "Your cart is empty or contains only out-of-stock items. Cannot place an order.";
         } else { // Required fields were missing
             $message = "Please fill in all required shipping and payment fields.";
         }
     } // End of POST handling
 
 } catch (PDOException $e) {
-    $dbError = "Database error encountered: " . $e->getMessage(); // Simplified error for user
+    $dbError = "Database error encountered: " . $e->getMessage();
     error_log("Checkout Page DB Error: " . $e->getMessage());
+     if (stripos($e->getMessage(), 'Stock') !== false) { $dbError .= "<br><b>Note:</b> Error accessing stock information."; }
     $detailedCartItems = []; // Ensure cart is empty on error
     $totalAmount = 0.00;
 } finally {
-    // $pdo = null; // Connection closes automatically at script end
+    // $pdo = null; // Connection closes automatically
 }
 ?>
 <!DOCTYPE html>
@@ -153,22 +216,21 @@ try {
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
-        /* --- Base Layout Styles (Consistent Admin/User Layout) --- */
+        /* --- Base Layout Styles (Consistent User Layout) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding for fixed header */
-
-        /* --- Header Styles --- */
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
-        .header-left { min-width: 50px; /* Keep div for spacing if needed */ }
-        .header-right { display: flex; align-items: center; gap: 15px; }
+        .header-left { min-width: 50px; /* Keep empty for layout */ }
+        .header-right { display: flex; align-items: center; gap: 10px; }
+        /* Removed search bar styles */
         .nav-button { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
         .nav-button i { font-size: 1.2em; }
         .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
 
-        /* --- Sidenav Styles --- */
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        /* Sidenav */
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
         .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
         .sidenav .logo { max-width: 70%; height: auto; }
         .sidenav-links { flex-grow: 1; overflow-y: auto; }
@@ -177,14 +239,17 @@ try {
         .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
         .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
-        .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .ask-us-section, .sidenav .about-section, .sidenav .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .ask-us-section a, .sidenav .about-section a { color: #adb5bd; }
+        .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d; }
+        .sidenav .ask-us-section a.active, .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2; font-weight: bold; }
         .sidenav .logout-section a { color: #ffc107; }
         .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
 
-        /* --- Footer Styles --- */
+        /* Footer (like userAcc - with margin) */
         footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
 
-        /* --- Main Content Area --- */
+        /* Main Content Area */
         .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
 
@@ -211,40 +276,30 @@ try {
         .message { padding: 15px; margin-bottom: 20px; border-radius: 5px; word-wrap: break-word; }
         .message.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
         .message.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-        .empty-cart { text-align: center; color: #666; margin-top: 1rem; } /* Added margin */
+        .empty-cart { text-align: center; color: #666; margin-top: 1rem; }
 
-        /* --- Responsive Styles (Consistent Admin Style) --- */
+        /* --- Responsive Styles (Consistent) --- */
          @media (max-width: 992px) {
-             .sidenav { width: 60px; }
-             .sidenav .logo-container { display: none; }
-             .sidenav a span { display: none; }
-             .sidenav .logout-section span { display: none; }
-             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; }
-             .sidenav a i { margin-right: 0; font-size: 1.5em; }
+             .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav .about-section span { display: none; } .sidenav .ask-us-section span { display: none; }
+             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
              .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
              footer { margin-left: 60px; width: calc(100% - 60px); }
          }
          @media (max-width: 768px) {
-             body { padding-top: 0; }
-             header { position: static; height: auto; flex-direction: column; align-items: stretch; }
-             .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
+             body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
              .sidenav { display: none; }
-             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; }
-             .main h2 { font-size: 1.6em; }
-             .checkout-container { padding: 15px; gap: 20px; flex-direction: column; /* Stack form and summary */ }
+             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; }
+             .checkout-container { padding: 15px; gap: 20px; flex-direction: column; }
              .checkout-form, .order-summary-sidenav { flex-basis: 100%; min-width: unset; }
              footer { margin-left: 0; width: 100%; }
          }
-         @media (max-width: 480px) {
-             .main h2 { font-size: 1.4em; }
-         }
+         @media (max-width: 480px) { .main h2 { font-size: 1.4em; } }
     </style>
     </head>
 <body>
 
 <header>
-    <div class="header-left"></div>
-    <div class="header-right">
+    <div class="header-left"></div> <div class="header-right">
         <a href="userCart.php" class="nav-button <?= ($currentPage === 'userCart.php') ? 'active' : '' ?>" aria-label="View Cart"><i class="bi bi-cart"></i> Cart</a>
         <a href="userOrders.php" class="nav-button <?= ($currentPage === 'userOrders.php') ? 'active' : '' ?>" aria-label="My Orders"><i class="bi bi-box-seam"></i> Orders</a>
         <a href="userAcc.php" class="nav-button <?= ($currentPage === 'userAcc.php') ? 'active' : '' ?>" aria-label="My Account"><i class="bi bi-person-fill"></i> Account</a>
@@ -252,21 +307,28 @@ try {
 </header>
 
 <div class="sidenav">
-    <div class="logo-container">
-       <a href="Home2.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a>
-    </div>
+    <div class="logo-container"><a href="Home2.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
     <div class="sidenav-links">
         <?php
-        // Category links
+        // Category Links
         foreach ($categories as $name => $link) {
             $isActive = ''; // No category active on checkout page
             $iconClass = $category_icons[$name] ?? $category_icons['Default'];
-            echo "<a href='$link' class='$isActive' title='" . htmlspecialchars($name) . "'>";
-            echo "<i class='$iconClass'></i>";
-            echo "<span>" . htmlspecialchars($name) . "</span>";
-            echo "</a>";
+            echo "<a href='$link' class='$isActive' title='" . htmlspecialchars($name) . "'><i class='$iconClass'></i><span>" . htmlspecialchars($name) . "</span></a>";
         }
         ?>
+    </div>
+    <div class="ask-us-section">
+         <a href="contact.php" title="Ask Us" class="<?= ($currentPage === 'contact.php') ? 'active' : '' ?>">
+             <i class="bi bi-question-circle-fill"></i>
+             <span>Ask Us</span>
+        </a>
+    </div>
+    <div class="about-section">
+         <a href="abcdb.php" title="About Us" class="<?= ($currentPage === 'abcdb.php') ? 'active' : '' ?>">
+             <i class="bi bi-info-circle-fill"></i>
+             <span>About Us</span>
+        </a>
     </div>
     <div class="logout-section">
         <a href="logout.php" title="Logout">
@@ -274,16 +336,14 @@ try {
              <span>Logout</span>
         </a>
     </div>
-</div>
-
-<div class="main">
+</div><div class="main">
     <div class="checkout-container">
 
         <div class="checkout-form">
             <h2 class="mb-4">Shipping & Payment Details</h2> <?php if (!empty($dbError)): ?> <div class='alert alert-danger'><?= htmlspecialchars($dbError) ?></div> <?php endif; ?>
             <?php if ($message): ?>
                 <div class="message <?php echo (stripos($message, 'success') !== false || stripos($message, 'Thank you') !== false) ? 'success' : 'error'; ?>">
-                    <?php echo htmlspecialchars($message); // Display message safely ?>
+                    <?php echo htmlspecialchars($message); ?>
                 </div>
             <?php endif; ?>
 
@@ -291,11 +351,10 @@ try {
             // Determine if the form should be shown
             $isSuccessPost = ($_SERVER["REQUEST_METHOD"] === "POST" && (stripos($message, 'success') !== false || stripos($message, 'Thank you') !== false));
             $showForm = !$isSuccessPost; // Show form unless success
-            $isCartEmpty = empty($detailedCartItems); // Check cart state AFTER potential clearing on success
+            // $isCartEmpty check is now done after stock validation ($cartIsEmptyOrInvalid)
+             $canProceed = !$cartIsEmptyOrInvalid; // Can proceed if cart is not empty/invalid
 
-            if ($isCartEmpty && !$isSuccessPost && $_SERVER["REQUEST_METHOD"] !== "POST") {
-                // Cart empty on initial load, message displayed in summary section now
-            } elseif ($showForm && !$isCartEmpty) { // Show form only if not successful and cart has items
+            if ($showForm && $canProceed) { // Show form only if not successful and cart has valid items
             ?>
                 <form action="checkout.php" method="POST">
                     <div class="form-group"> <label for="name">Full Name</label> <input type="text" id="name" name="name" class="form-control" required value="<?php echo isset($_POST['name']) ? htmlspecialchars($_POST['name']) : ''; ?>"> </div>
@@ -305,10 +364,12 @@ try {
                     <div class="form-group"> <label for="zip">ZIP/Postal Code</label> <input type="text" id="zip" name="zip" class="form-control" required value="<?php echo isset($_POST['zip']) ? htmlspecialchars($_POST['zip']) : ''; ?>"> </div>
                     <div class="form-group"> <label for="country">Country</label> <input type="text" id="country" name="country" class="form-control" required value="<?php echo isset($_POST['country']) ? htmlspecialchars($_POST['country']) : ''; ?>"> </div>
                     <div class="form-group"> <label for="payment-method">Payment Method</label> <select id="payment-method" name="payment-method" class="form-select" required> <option value="" <?php echo (!isset($_POST['payment-method']) || $_POST['payment-method'] == '') ? 'selected' : ''; ?>>-- Select Method --</option> <option value="credit_card" <?php echo (isset($_POST['payment-method']) && $_POST['payment-method'] == 'credit_card') ? 'selected' : ''; ?>>Credit Card (Placeholder)</option> <option value="paypal" <?php echo (isset($_POST['payment-method']) && $_POST['payment-method'] == 'paypal') ? 'selected' : ''; ?>>PayPal (Placeholder)</option> <option value="bank_transfer" <?php echo (isset($_POST['payment-method']) && $_POST['payment-method'] == 'bank_transfer') ? 'selected' : ''; ?>>Bank Transfer (Placeholder)</option> </select> </div>
-                    <button type="submit" class="btn btn-primary btn-lg w-100" <?php if ($isCartEmpty) echo 'disabled'; ?> >Place Order</button> </form>
+                    <button type="submit" class="btn btn-primary btn-lg w-100" <?php if (!$canProceed) echo 'disabled'; ?> >Place Order</button>
+                </form>
             <?php
-            } elseif ($isCartEmpty && !$isSuccessPost && $message && stripos($message, 'empty') !== false) {
-                 // Cart empty message handled in summary section
+            } elseif (!$canProceed && !$isSuccessPost) {
+                 // If cart is invalid (empty or only out-of-stock items) and not a success page, show message here instead of form
+                 echo '<div class="alert alert-warning text-center">Your cart is empty or contains only out-of-stock items. <a href="userCart.php">Return to Cart</a></div>';
             }
             // If it was a successful POST, the success message is shown above.
             ?>
@@ -319,9 +380,9 @@ try {
                 <ul>
                     <?php foreach ($detailedCartItems as $item): ?>
                         <li>
-                            <span><?php echo htmlspecialchars($item['ProductName'] ?? 'N/A'); ?> (x<?php echo (int)($item['Quantity'] ?? 0); ?>)</span>
-                            <span>₱<?php
-                                $subtotal = (isset($item['ProductPrice'], $item['Quantity']) && is_numeric($item['ProductPrice']) && is_numeric($item['Quantity'])) ? $item['ProductPrice'] * $item['Quantity'] : 0;
+                            <span><?php echo htmlspecialchars($item['ProductName'] ?? 'N/A'); ?> (x<?php echo (int)($item['QuantityForOrder'] ?? $item['Quantity'] ?? 0); ?>)</span> <span>₱<?php
+                                $qtyForSubtotal = $item['QuantityForOrder'] ?? $item['Quantity'] ?? 0; // Use quantity being ordered for subtotal
+                                $subtotal = (isset($item['ProductPrice']) && is_numeric($item['ProductPrice'])) ? $item['ProductPrice'] * $qtyForSubtotal : 0;
                                 echo number_format($subtotal, 2);
                             ?></span>
                         </li>
@@ -343,6 +404,10 @@ try {
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Auto-hide flash messages if needed
+    // $(document).ready(function() { setTimeout(function() { $('#messageArea .alert').fadeOut('slow'); }, 4000); });
+</script>
 
 </body>
 </html>

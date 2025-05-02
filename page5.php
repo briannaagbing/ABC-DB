@@ -4,7 +4,7 @@ session_start();
 // --- Configuration & DB Connection ---
 $host = "localhost"; $username = "root"; $password = ""; $database = "ABC_DB";
 $pdo = null; $dbError = ''; $products = [];
-$category_id = 5; // Example
+$category_id = 1; // Example
 $category_name = "Studio and Broadcast Cameras"; // Example
 $userFirstName = 'Guest'; // Default
 
@@ -53,7 +53,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
-        /* --- Styles (remain same as previous version) --- */
+        /* --- Base Styles --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; } *, *:before, *:after { box-sizing: inherit; } body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; }
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1001; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
@@ -70,7 +70,51 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
         .sidenav a span{ display: inline-block; line-height: 1.3; } .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; } .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
-        .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; } .sidenav .logout-section a { color: #ffc107; } .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
+        .sidenav .about-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* More space */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
+        }
+        .sidenav .about-section a {
+             color: #adb5bd; /* Lighter grey color */
+        }
+         .sidenav .about-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
+         }
+        .sidenav .ask-us-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* Space after category links */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
+        }
+        .sidenav .ask-us-section a {
+             color: #adb5bd; /* Same style as About */
+        }
+         .sidenav .ask-us-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
+         }
+        .sidenav .about-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* More space */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
+        }
+        .sidenav .about-section a {
+             color: #adb5bd; /* Lighter grey color */
+        }
+         .sidenav .about-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
+         }
+        .sidenav .logout-section { /* No margin-top needed now */ padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .logout-section a { color: #ffc107; }
+        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
         footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
         .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
         .main h1 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
@@ -89,7 +133,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         #closeModal { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; color: #888; cursor: pointer; line-height: 1; transition: color 0.2s ease; background: none; border: none; padding: 0; }
         #closeModal:hover { color: #333; } #carouselImage { width: 100%; max-height: 350px; object-fit: contain; display: block; margin: 0 auto 15px auto; border-radius: 5px; border: 1px solid #eee; } #carousel-controls { display: flex; justify-content: space-between; margin-bottom: 20px; } #carousel-controls button { padding: 8px 20px; font-size: 14px; cursor: pointer; border: none; background-color: #eee; color: #333; border-radius: 5px; transition: background-color 0.2s ease; } #carousel-controls button:hover { background-color: #ddd; } #modal-details { margin-top: 15px; text-align: left; border-top: 1px solid #eee; padding-top: 15px; } #modal-details h4 { margin-top: 0; } #modal-details p { margin-bottom: 10px; line-height: 1.5; } #modal-details strong { color: #555; } #modalPrice { font-weight: bold; color: #d9534f; font-size: 1.2em; } #modalDimension, #modalFeatures { color: #444; } #modalAddToCart { padding: 12px 20px; margin-top: 20px; background-color: #2e2e2e; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background-color 0.2s, transform 0.1s; font-size: 16px; font-weight: bold; width: 100%; } #modalAddToCart:hover { background-color: #475243; } #modalAddToCart:active { transform: scale(0.98); } #modalAddToCart:disabled { background-color: #aaa; cursor: not-allowed; } .alert { margin-bottom: 20px; }
         /* Responsive Styles */
-        @media (max-width: 992px) { .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; } .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } footer { margin-left: 60px; width: calc(100% - 60px); } }
+        @media (max-width: 992px) { .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav .about-section span { display: none; } /* Hide About text too */ .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; } .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } footer { margin-left: 60px; width: calc(100% - 60px); } }
         @media (max-width: 768px) { body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;} header input[type="text"] { width: auto; flex-grow: 1; margin-right: 10px; } .nav-button { padding: 8px 10px; } .sidenav { display: none; } .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h1 { font-size: 1.6em; } .container { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } .card img { height: 150px; } #modal-content { width: 95%; max-height: 90vh; padding: 15px; } #carouselImage { max-height: 250px; } footer { margin-left: 0; width: 100%; } }
         @media (max-width: 480px) { .main h1 { font-size: 1.4em; } header input[type="text"] { font-size: 13px; } .nav-button { font-size: 14px; } .nav-button i { font-size: 1.1em; } .container { grid-template-columns: 1fr; } .card img { height: 180px; } #modal-content { padding: 10px; } #closeModal { font-size: 24px; top: 5px; right: 10px; } #carousel-controls button { padding: 6px 15px; font-size: 13px;} #modalAddToCart { padding: 10px 15px; font-size: 15px; } }
     </style>
@@ -97,8 +141,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 <body>
 
 <header>
-    <div class="header-left"></div>
-    <div class="header-right">
+    <div class="header-left"></div> <div class="header-right">
         <form id="searchForm" style="display: flex; align-items: center;" onsubmit="return false;">
             <input type="text" id="searchInput" placeholder="Search <?= htmlspecialchars($category_name) ?>..." aria-label="Search Products"/>
         </form>
@@ -125,8 +168,20 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         }
         ?>
     </div>
+    <div class="ask-us-section">
+         <a href="contact.php" title="Ask Us" class="<?= ($currentPage === 'contact.php') ? 'active' : '' ?>"> <i class="bi bi-question-circle-fill"></i>
+             <span>Ask Us</span>
+        </a>
+    </div>
+    <div class="about-section">
+         <a href="abcdb.php" title="About Us" class="<?= ($currentPage === 'about.php') ? 'active' : '' ?>">
+             <i class="bi bi-info-circle-fill"></i>
+             <span>About Us</span>
+        </a>
+    </div>
     <div class="logout-section">
-        <a href="logout.php" title="Logout"> <i class="bi bi-box-arrow-right"></i>
+        <a href="logout.php" title="Logout">
+             <i class="bi bi-box-arrow-right"></i>
              <span>Logout</span>
         </a>
     </div>
@@ -146,27 +201,13 @@ $currentPage = basename($_SERVER['PHP_SELF']);
         <?php foreach ($products as $p): ?>
             <?php
                 // (Card data extraction remains same)
-                $images = array_filter([$p['Img_1'] ?? null, $p['Img_2'] ?? null, $p['Img_3'] ?? null, $p['Img_4'] ?? null]);
-                $jsonImages = htmlspecialchars(json_encode(array_values($images)), ENT_QUOTES, 'UTF-8');
-                $productName = htmlspecialchars($p['Product_name'] ?? 'Unnamed Product', ENT_QUOTES, 'UTF-8');
-                $price = number_format((float)($p['Price'] ?? 0), 2);
-                $dimension = htmlspecialchars($p['Dimension'] ?? '', ENT_QUOTES, 'UTF-8');
-                $features = htmlspecialchars($p['Features'] ?? '', ENT_QUOTES, 'UTF-8');
-                $image1 = htmlspecialchars($p['Img_1'] ?? 'placeholder.png', ENT_QUOTES, 'UTF-8');
-                $stock = $p['Stock'] ?? 0;
-                $isOutOfStock = $stock <= 0;
+                $images = array_filter([$p['Img_1'] ?? null, $p['Img_2'] ?? null, $p['Img_3'] ?? null, $p['Img_4'] ?? null]); $jsonImages = htmlspecialchars(json_encode(array_values($images)), ENT_QUOTES, 'UTF-8'); $productName = htmlspecialchars($p['Product_name'] ?? 'Unnamed Product', ENT_QUOTES, 'UTF-8'); $price = number_format((float)($p['Price'] ?? 0), 2); $dimension = htmlspecialchars($p['Dimension'] ?? '', ENT_QUOTES, 'UTF-8'); $features = htmlspecialchars($p['Features'] ?? '', ENT_QUOTES, 'UTF-8'); $image1 = htmlspecialchars($p['Img_1'] ?? 'placeholder.png', ENT_QUOTES, 'UTF-8'); $stock = $p['Stock'] ?? 0; $isOutOfStock = $stock <= 0;
             ?>
             <div class="card" data-images='<?php echo $jsonImages; ?>' data-price="<?= htmlspecialchars($p['Price'] ?? 0) ?>" data-dimension="<?= $dimension ?>" data-features="<?= $features ?>" data-product-id="<?= htmlspecialchars($p['Product_ID'] ?? '') ?>" data-stock="<?= htmlspecialchars($stock) ?>" aria-labelledby="product-title-<?= htmlspecialchars($p['Product_ID'] ?? '') ?>" tabindex="0">
                 <img src="pics/<?php echo $image1; ?>" alt="<?php echo $productName; ?>" loading="lazy">
                 <h3 id="product-title-<?= htmlspecialchars($p['Product_ID'] ?? '') ?>"><?php echo $productName; ?></h3>
                 <p class='price'>₱<?php echo $price; ?></p>
-                <div class="stock-info">
-                    <?php if ($isOutOfStock): ?>
-                         <span class="text-danger fw-bold">Out of Stock</span>
-                    <?php else: ?>
-                         <span class="text-success">In Stock: <?= $stock ?></span>
-                     <?php endif; ?>
-                </div>
+                <div class="stock-info"><?php if ($isOutOfStock): ?><span class="text-danger fw-bold">Out of Stock</span><?php else: ?><span class="text-success">In Stock: <?= $stock ?></span><?php endif; ?></div>
                  <button class="add-to-cart <?= $isOutOfStock ? 'btn-secondary' : '' ?>" data-product-id="<?= htmlspecialchars($p['Product_ID'] ?? '') ?>" aria-label="Add <?php echo $productName; ?> to Cart" <?= $isOutOfStock ? 'disabled' : '' ?> >Add to Cart</button>
             </div>
         <?php endforeach; ?>
