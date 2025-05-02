@@ -27,6 +27,7 @@ $completedStatus = 'Delivered';
 $dailySales = []; $weeklySales = []; $monthlySales = []; $yearlySales = []; $bestSellingItems = [];
 $monthlySalesLabels = []; $monthlySalesData = []; $yearlySalesLabels = []; $yearlySalesData = []; $bestSellingLabels = []; $bestSellingData = [];
 
+
 try {
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
     $pdo = new PDO($dsn, $username, $password, [ PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false ]);
@@ -42,10 +43,15 @@ try {
     $dbError = "Database Connection or Query failed: " . $e->getMessage(); error_log("Admin Reports DB Error: " . $e->getMessage()); if (stripos($e->getMessage(), 'Stock') !== false) { $dbError .= "<br><b>Note:</b> 'Stock' column missing?"; } $dailySales = $weeklySales = $monthlySalesRaw = $yearlySalesRaw = $bestSellingItemsRaw = []; $monthlySalesLabels = $monthlySalesData = []; $yearlySalesLabels = $yearlySalesData = []; $bestSellingLabels = $bestSellingData = [];
 }
 
-// --- Define Admin Links (Logout REMOVED) ---
+// --- Define Admin Links (Logout REMOVED, Messages Added) ---
 $admin_links = [
-    "Dashboard" => "adminHome.php", "Users" => "adminUser.php", "Products" => "adminProduct.php",
-    "Orders" => "adminOrders.php", "Reports" => "adminReports.php"
+    "Dashboard" => "adminHome.php",
+    "Users" => "adminUser.php",
+    "Products" => "adminProduct.php",
+    "Orders" => "adminOrders.php",
+    "Messages" => "adminMessages.php", // Added Messages Link
+    "Reports" => "adminReports.php"
+    // Logout handled separately below
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 
@@ -65,21 +71,19 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <style>
-        /* --- Base Admin Layout Styles (Using userAcc structure) --- */
+        /* --- Base Admin Layout Styles (Consistent) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding for fixed header */
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
-        /* Admin Header Content Styling */
-        .header-left { font-weight: bold; font-size: 1.2em; }
+        .header-left { font-weight: bold; font-size: 1.2em; } /* Admin title */
         .header-right { display: flex; align-items: center; gap: 15px; }
-        /* Sidenav */
         .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; /* Use userAcc width */ background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
         .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
         .sidenav .logo { max-width: 70%; height: auto; }
         .sidenav-links { flex-grow: 1; overflow-y: auto; }
-        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
+        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; /* Align icon top */ gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
         .sidenav a span{ display: inline-block; line-height: 1.3; }
         .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
@@ -87,11 +91,11 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
         .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
         .sidenav .logout-section a { color: #ffc107; }
         .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
-        /* Footer (like userAcc - with margin) */
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; /* Match sidenav width */ width: calc(100% - 190px); box-sizing: border-box; }
-        .main { margin-left: 190px; /* Match sidenav width */ padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
+        /* CORRECTED Footer for Admin pages (Full width) */
+        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
+        .main { margin-left: 190px; /* Use userAcc width */ padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); /* Use userAcc width */ }
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
-        /* Report Specific Styles */
+        /* --- Report Specific Styles --- */
         .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
         .card-header { font-weight: bold; background-color: #e9ecef; border-bottom: 1px solid #dee2e6;}
         .card-header i { margin-right: 8px; }
@@ -101,18 +105,18 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
         .table-sm th, .table-sm td { padding: 0.4rem; }
         .table-hover tbody tr:hover { background-color: #f1f1f1; }
         .alert { margin-bottom: 20px; }
-        /* Responsive Styles (Consistent) */
+        /* --- Responsive Styles --- */
          @media (max-width: 992px) {
              .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
              .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
              .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
-             footer { margin-left: 60px; width: calc(100% - 60px); } /* Adjust footer */
+             footer { margin-left: 0; width: 100%; } /* Corrected */
          }
          @media (max-width: 768px) {
              body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
              .sidenav { display: none; }
              .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; } .row > * { margin-bottom: 1.5rem; }
-             footer { margin-left: 0; width: 100%; } /* Adjust footer */
+             footer { margin-left: 0; width: 100%; } /* Corrected */
          }
          @media (max-width: 480px) { .main h2 { font-size: 1.4em; } .table th, .table td { font-size: 0.85em; } }
     </style>
@@ -137,6 +141,7 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
             if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
             if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
             if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
+            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> '; // Icon for Messages
             if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
             echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
         }
@@ -175,7 +180,9 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
     const currencyFormatter = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2, maximumFractionDigits: 2 }); document.addEventListener('DOMContentLoaded', function() { const monthlyCtx = document.getElementById('monthlySalesChart'); if (monthlyCtx) { const monthlyLabels = <?php echo json_encode($monthlySalesLabels, JSON_NUMERIC_CHECK); ?>; const monthlyData = <?php echo json_encode($monthlySalesData, JSON_NUMERIC_CHECK); ?>; if (monthlyLabels.length > 0 && monthlyData.length > 0) { new Chart(monthlyCtx.getContext('2d'), { type: 'line', data: { labels: monthlyLabels, datasets: [{ label: 'Monthly Sales (Delivered)', data: monthlyData, borderColor: 'rgb(75, 192, 192)', backgroundColor: 'rgba(75, 192, 192, 0.2)', fill: true, tension: 0.1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Monthly Sales Trend' }, tooltip: { callbacks: { label: function(context) { let label = context.dataset.label || ''; if (label) { label += ': '; } if (context.parsed.y !== null) { label += currencyFormatter.format(context.parsed.y); } return label; } } } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Total Sales (PHP)' }, ticks: { callback: function(value, index, values) { return currencyFormatter.format(value); } } }, x: { title: { display: true, text: 'Month' } } } } }); } else { monthlyCtx.parentElement.innerHTML = '<p class="text-center text-muted p-3">No data available.</p>'; } }
         const yearlyCtx = document.getElementById('yearlySalesChart'); if (yearlyCtx) { const yearlyLabels = <?php echo json_encode($yearlySalesLabels, JSON_NUMERIC_CHECK); ?>; const yearlyData = <?php echo json_encode($yearlySalesData, JSON_NUMERIC_CHECK); ?>; if (yearlyLabels.length > 0 && yearlyData.length > 0) { new Chart(yearlyCtx.getContext('2d'), { type: 'bar', data: { labels: yearlyLabels, datasets: [{ label: 'Yearly Sales (Delivered)', data: yearlyData, backgroundColor: 'rgba(54, 162, 235, 0.6)', borderColor: 'rgb(54, 162, 235)', borderWidth: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Yearly Sales Comparison' }, legend: { display: false }, tooltip: { callbacks: { label: function(context) { let label = context.dataset.label || ''; if (label) { label += ': '; } if (context.parsed.y !== null) { label += currencyFormatter.format(context.parsed.y); } return label; } } } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Total Sales (PHP)' }, ticks: { callback: function(value, index, values) { return currencyFormatter.format(value); } } }, x: { title: { display: true, text: 'Year' } } } } }); } else { yearlyCtx.parentElement.innerHTML = '<p class="text-center text-muted p-3">No data available.</p>'; } }
         const bestSellingCtx = document.getElementById('bestSellingChart'); if (bestSellingCtx) { const bestSellingLabels = <?php echo json_encode($bestSellingLabels); ?>; const bestSellingData = <?php echo json_encode($bestSellingData, JSON_NUMERIC_CHECK); ?>; if (bestSellingLabels.length > 0 && bestSellingData.length > 0) { new Chart(bestSellingCtx.getContext('2d'), { type: 'bar', data: { labels: bestSellingLabels, datasets: [{ label: 'Quantity Sold (Delivered)', data: bestSellingData, backgroundColor: [ 'rgba(255, 99, 132, 0.6)', 'rgba(54, 162, 235, 0.6)', 'rgba(255, 206, 86, 0.6)', 'rgba(75, 192, 192, 0.6)', 'rgba(153, 102, 255, 0.6)', 'rgba(255, 159, 64, 0.6)', 'rgba(199, 199, 199, 0.6)', 'rgba(83, 102, 255, 0.6)', 'rgba(40, 159, 64, 0.6)', 'rgba(210, 99, 132, 0.6)' ], borderColor: [ 'rgb(255, 99, 132)', 'rgb(54, 162, 235)', 'rgb(255, 206, 86)', 'rgb(75, 192, 192)', 'rgb(153, 102, 255)', 'rgb(255, 159, 64)', 'rgb(199, 199, 199)', 'rgb(83, 102, 255)', 'rgb(40, 159, 64)', 'rgb(210, 99, 132)' ], borderWidth: 1 }] }, options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Top 10 Best Selling Products (by Quantity)' }, legend: { display: false } }, scales: { x: { beginAtZero: true, title: { display: true, text: 'Quantity Sold' }, ticks: { stepSize: 1, precision: 0 } }, y: { ticks: { autoSkip: false } } } } }); } else { bestSellingCtx.parentElement.innerHTML = '<p class="text-center text-muted p-3">No data available.</p>'; } }
-        setTimeout(function() { $('#messageArea .alert').fadeOut('slow'); }, 4000); });
+        // Auto-hide flash messages
+        setTimeout(function() { $('#messageArea .alert').fadeOut('slow'); }, 4000);
+    });
 </script>
 
 </body>

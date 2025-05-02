@@ -25,8 +25,10 @@ $host = "localhost"; $username = "root"; $password = ""; $database = "ABC_DB";
 $pdo = null; $dbError = '';
 
 // --- Define statuses ---
-$currentStatuses = ['Pending', 'Processing', 'Shipped']; $deliveredStatus = 'Delivered'; $cancelledStatus = 'Cancelled';
-$orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']; $stockDecreaseStatus = 'Shipped';
+$currentStatuses = ['Pending', 'Processing', 'Shipped'];
+$deliveredStatus = 'Delivered'; $cancelledStatus = 'Cancelled';
+$orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+$stockDecreaseStatus = 'Shipped';
 
 // Initialize data arrays
 $currentOrders = []; $completedOrders = [];
@@ -45,13 +47,18 @@ try {
 // ======================================================
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_single_order_status') {
     // (AJAX Status Update + Stock Logic - Remains the same)
-     if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); } $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT); $newStatus = $_POST['new_status'] ?? null; if (!$orderId) { send_json_response(false, 'Invalid Order ID.', 400); } if (empty($newStatus) || !in_array($newStatus, $orderStatuses)) { send_json_response(false, 'Invalid Order Status selected.', 400); } $stmtGetCurrentStatus = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ?"); $stmtGetCurrentStatus->execute([$orderId]); $currentOrder = $stmtGetCurrentStatus->fetch(); $currentStatus = $currentOrder['OrderStatus'] ?? null; $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled'); $pdo->beginTransaction(); try { if ($shouldDecreaseStock) { $stmtItems = $pdo->prepare("SELECT ProductID, Quantity FROM OrderItems WHERE OrderID = ?"); $stmtItems->execute([$orderId]); $orderItems = $stmtItems->fetchAll(); if (empty($orderItems)) { throw new Exception("No items found for Order #$orderId to update stock."); } $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - :quantity) WHERE Product_ID = :productId"); foreach ($orderItems as $item) { $quantityToDecrease = $item['Quantity'] ?? 0; $productId = $item['ProductID'] ?? null; if ($productId && $quantityToDecrease > 0) { $stmtUpdateStock->execute([':quantity' => $quantityToDecrease, ':productId' => $productId]); if ($stmtUpdateStock->rowCount() == 0) { error_log("Stock update had no effect for Product ID {$productId} in Order #{$orderId}. Product might not exist."); } } } } $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId"; $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus); $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]); $updatedCount = $stmtUpdateStatus->rowCount(); $pdo->commit(); if ($updatedCount > 0 || $shouldDecreaseStock) { $_SESSION['flash_message'] = "Order #$orderId status updated to '$newStatus'." . ($shouldDecreaseStock ? " Stock levels adjusted." : ""); send_json_response(true, "Order #$orderId status updated." . ($shouldDecreaseStock ? " Stock adjusted." : ""), 200); } else { send_json_response(false, "Order #$orderId status was not updated (it might already be '$newStatus').", 404); } } catch (Exception $e) { $pdo->rollBack(); error_log("AJAX Single Status Update/Stock Error (OrderID $orderId): " . $e->getMessage()); send_json_response(false, 'Error updating order: ' . $e->getMessage(), 500); }
+    if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); }
+    $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT); $newStatus = $_POST['new_status'] ?? null;
+    if (!$orderId) { send_json_response(false, 'Invalid Order ID.', 400); } if (empty($newStatus) || !in_array($newStatus, $orderStatuses)) { send_json_response(false, 'Invalid Order Status selected.', 400); }
+    $stmtGetCurrentStatus = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ?"); $stmtGetCurrentStatus->execute([$orderId]); $currentOrder = $stmtGetCurrentStatus->fetch(); $currentStatus = $currentOrder['OrderStatus'] ?? null;
+    $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled');
+    $pdo->beginTransaction(); try { if ($shouldDecreaseStock) { $stmtItems = $pdo->prepare("SELECT ProductID, Quantity FROM OrderItems WHERE OrderID = ?"); $stmtItems->execute([$orderId]); $orderItemsForStock = $stmtItems->fetchAll(); if (empty($orderItemsForStock)) { throw new Exception("No items found for Order #$orderId to update stock."); } $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - :quantity) WHERE Product_ID = :productId"); foreach ($orderItemsForStock as $item) { $quantityToDecrease = $item['Quantity'] ?? 0; $productId = $item['ProductID'] ?? null; if ($productId && $quantityToDecrease > 0) { $stmtUpdateStock->execute([':quantity' => $quantityToDecrease, ':productId' => $productId]); if ($stmtUpdateStock->rowCount() == 0) { error_log("Stock update no effect: Prod={$productId} Ord={$orderId}"); } } } } $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId"; $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus); $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]); $updatedCount = $stmtUpdateStatus->rowCount(); $pdo->commit(); if ($updatedCount > 0 || $shouldDecreaseStock) { $_SESSION['flash_message'] = "Order #$orderId status updated to '$newStatus'." . ($shouldDecreaseStock ? " Stock levels adjusted." : ""); send_json_response(true, "Order #$orderId status updated." . ($shouldDecreaseStock ? " Stock adjusted." : ""), 200); } else { send_json_response(false, "Order #$orderId status not updated (already '$newStatus'?).", 404); } } catch (Exception $e) { $pdo->rollBack(); error_log("AJAX Single Status Update/Stock Error (OrderID $orderId): " . $e->getMessage()); send_json_response(false, 'Error updating order: ' . $e->getMessage(), 500); }
 }
 
 // ==============================================
 // --- REGULAR PAGE LOAD DATA FETCHING ---
 // ==============================================
-if ($pdo) {
+if ($pdo && !$dbError) {
     try {
         // (Fetch queries remain the same)
         $baseSql = " SELECT o.OrderID, o.OrderDate, o.TotalAmount, o.ShipName, o.ShipAddress, o.ShipCity, o.ShipState, o.ShipZip, o.ShipCountry, o.OrderStatus, o.PaymentMethod, o.User_ID, CONCAT(u.First_name, ' ', u.Last_name) AS CustomerName, u.Username AS CustomerUsername FROM Orders o JOIN UserTable u ON o.User_ID = u.User_ID "; $inPlaceholdersCurrent = implode(',', array_fill(0, count($currentStatuses), '?')); $sqlCurrent = $baseSql . " WHERE o.OrderStatus IN ($inPlaceholdersCurrent) ORDER BY o.OrderDate DESC"; $stmtCurrent = $pdo->prepare($sqlCurrent); $stmtCurrent->execute($currentStatuses); $currentOrders = $stmtCurrent->fetchAll(); $completedStatuses = [$deliveredStatus, $cancelledStatus]; $inPlaceholdersCompleted = implode(',', array_fill(0, count($completedStatuses), '?')); $sqlCompleted = $baseSql . " WHERE o.OrderStatus IN ($inPlaceholdersCompleted) ORDER BY o.OrderDate DESC"; $stmtCompleted = $pdo->prepare($sqlCompleted); $stmtCompleted->execute($completedStatuses); $completedOrders = $stmtCompleted->fetchAll();
@@ -62,12 +69,16 @@ if ($pdo) {
 
 // --- Define Admin Links (Logout REMOVED) ---
 $admin_links = [
-    "Dashboard" => "adminHome.php", "Users" => "adminUser.php", "Products" => "adminProduct.php",
-    "Orders" => "adminOrders.php", "Reports" => "adminReports.php"
+    "Dashboard" => "adminHome.php",
+    "Users" => "adminUser.php",
+    "Products" => "adminProduct.php",
+    "Orders" => "adminOrders.php",
+    "Messages" => "adminMessages.php", // Added Messages Link
+    "Reports" => "adminReports.php"
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 
-// (Prepare admin username, flash messages remain same)
+// Prepare admin username for header
 $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
@@ -88,15 +99,15 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; }
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
-        .header-left { font-weight: bold; font-size: 1.2em; }
+        .header-left { font-weight: bold; font-size: 1.2em; } /* Admin title */
         .header-right { display: flex; align-items: center; gap: 15px; }
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; /* Adjusted width */ background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; /* Use userAcc width */ background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
         .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
         .sidenav .logo { max-width: 70%; height: auto; }
         .sidenav-links { flex-grow: 1; overflow-y: auto; }
-        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
+        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; /* Align icon top */ gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
         .sidenav a span{ display: inline-block; line-height: 1.3; }
         .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
@@ -104,31 +115,34 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
         .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
         .sidenav .logout-section a { color: #ffc107; }
         .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
+        /* CORRECTED Footer for Admin pages (Full width) */
         footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
-        .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
+        .main { margin-left: 190px; /* Use userAcc width */ padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); /* Use userAcc width */ }
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
         .main h3 { margin-top: 2rem; margin-bottom: 1rem; text-align: center; color: #444; }
-        /* Specific Styles */
+        /* --- Specific Styles --- */
         .status-select { min-width: 130px; max-width: 150px; display: inline-block; }
         .status-spinner { vertical-align: middle; margin-left: 5px; }
         .status-pending { color: #ffc107; font-weight: bold; } .status-processing { color: #0dcaf0; font-weight: bold; } .status-shipped { color: #0d6efd; font-weight: bold; } .status-delivered { color: #198754; font-weight: bold; } .status-cancelled { color: #dc3545; font-weight: bold; } .status-unknown { color: #6c757d; font-style: italic; }
         .dataTables_wrapper .dataTables_filter input { margin-left: 0.5em; border-radius: 4px; padding: 0.3rem 0.5rem; border: 1px solid #ccc; }
-        .table-container { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-top: 1.5rem; /* Reduced top margin slightly */ }
+        .table-container { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-top: 1.5rem; }
         .table thead th { background-color: #343a40; color: #fff; }
         .table th, .table td { vertical-align: middle; font-size: 0.95em; }
         .table .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; margin-right: 5px; }
         .address-details { font-size: 0.9em; color: #555; max-width: 300px; white-space: normal; }
         .alert { margin-bottom: 20px; }
-        /* Responsive Styles */
+        /* --- Responsive Styles --- */
          @media (max-width: 992px) {
              .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
              .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
-             .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } footer { margin-left: 60px; width: calc(100% - 60px); }
+             .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
+             footer { margin-left: 0; width: 100%; } /* Corrected */
          }
          @media (max-width: 768px) {
              body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
              .sidenav { display: none; }
-             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; } footer { margin-left: 0; width: 100%; }
+             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; }
+             footer { margin-left: 0; width: 100%; } /* Corrected */
          }
          @media (max-width: 480px) { .main h2 { font-size: 1.4em; } .table th, .table td { font-size: 0.85em; } }
     </style>
@@ -144,14 +158,15 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
     <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
     <div class="sidenav-links">
         <?php
-        // Main Admin Links (Logout REMOVED from array)
+        // Main Admin Links
         foreach ($admin_links as $name => $link) {
-            $isActive = ($link === $currentPage) ? 'active' : '';
+            $isActive = ($link === $currentPage || ($name === 'Orders' && strpos($currentPage, 'adminOrder') !== false)) ? 'active' : '';
             $icon = '';
             if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
             if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
             if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
             if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
+            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
             if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
             echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
         }
@@ -168,13 +183,10 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 
     <div id="messageArea">
         <?php if (!empty($dbError)): ?><div class='alert alert-danger' role='alert'><?= htmlspecialchars($dbError) ?></div><?php endif; ?>
-        <?php if (!empty($flashMessage)): ?><div class='alert alert-success alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashMessage) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
+        <?php if (!empty($flashMessage)): ?><div class='alert alert-success alert-dismissible fade show status-update-alert' role='alert'><?= htmlspecialchars($flashMessage) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
     </div>
 
-    <?php if (!$pdo && empty($dbError)): ?>
-        <div class='alert alert-danger' role='alert'>Database connection could not be established. Cannot load orders.</div>
-    <?php else: ?>
-
+    <?php if ($pdo && !$dbError): ?>
         <h3><i class="bi bi-clock-history"></i> Current Orders (Pending / Processing / Shipped)</h3>
         <div class="table-container">
             <div class="table-responsive">
@@ -247,7 +259,9 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
             </div>
         </div>
 
-    <?php endif; // End outer if($pdo) check ?>
+    <?php else: ?>
+         <div class='alert alert-danger' role='alert'>Cannot display orders because database connection failed.</div>
+    <?php endif; // End $pdo check ?>
 
 </div><footer>
     <p>&copy; <?php echo date("Y"); ?> ABC|DB. All rights reserved. Admin Panel.</p>
@@ -258,7 +272,9 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 <script>
-    function updateSingleOrderStatus(selectElement) { /* ... JS code remains the same ... */ const select = $(selectElement); const orderId = select.data('order-id'); const newStatus = select.val(); const currentStatus = select.find('option[selected]').attr('value'); const spinner = select.siblings('.status-spinner'); if (!newStatus || newStatus === currentStatus) { select.val(currentStatus); return; } const confirmation = confirm(`Are you sure you want to update Order #${orderId} status to "${newStatus}"?`); if (!confirmation) { select.val(currentStatus); return; } select.prop('disabled', true); spinner.show(); $('#messageArea .status-update-alert').remove(); const formData = new FormData(); formData.append('action', 'update_single_order_status'); formData.append('OrderID', orderId); formData.append('new_status', newStatus); fetch('adminOrders.php', { method: 'POST', body: formData }).then(response => { if (!response.ok) { return response.text().then(text => { throw new Error(text || `Server error ${response.status}`) }); } const contentType = response.headers.get("content-type"); if (contentType && contentType.indexOf("application/json") !== -1) { return response.json().then(data => ({ ok: true, status: response.status, data })); } else { return response.text().then(text => { throw new Error("Received non-JSON response: " + text) }); } }).then(({ ok, status, data }) => { if (ok && data.success) { window.location.reload(); } else { throw new Error(data.message || `Unknown server issue ${status}`); } }).catch(error => { console.error('Single Status Update Error:', error); $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert'>Update failed for Order #${orderId}: ${error.message || 'Unknown error'}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`); select.val(currentStatus); }).finally(() => { if ($(`#messageArea .status-update-alert:contains('Order #${orderId}')`).hasClass('alert-danger')) { select.prop('disabled', false); spinner.hide(); } setTimeout(() => { $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); }); }, 6000); }); }
+    // Function to handle status update via AJAX (remains same)
+    function updateSingleOrderStatus(selectElement) { const select = $(selectElement); const orderId = select.data('order-id'); const newStatus = select.val(); const currentStatus = select.find('option[selected]').attr('value'); const spinner = select.siblings('.status-spinner'); if (!newStatus || newStatus === currentStatus) { select.val(currentStatus); return; } const confirmation = confirm(`Are you sure you want to update Order #${orderId} status to "${newStatus}"?`); if (!confirmation) { select.val(currentStatus); return; } select.prop('disabled', true); spinner.show(); $('#messageArea .status-update-alert').remove(); const formData = new FormData(); formData.append('action', 'update_single_order_status'); formData.append('OrderID', orderId); formData.append('new_status', newStatus); fetch('adminOrders.php', { method: 'POST', body: formData }).then(response => { if (!response.ok) { return response.text().then(text => { throw new Error(text || `Server error ${response.status}`) }); } const contentType = response.headers.get("content-type"); if (contentType && contentType.indexOf("application/json") !== -1) { return response.json().then(data => ({ ok: true, status: response.status, data })); } else { return response.text().then(text => { throw new Error("Received non-JSON response: " + text) }); } }).then(({ ok, status, data }) => { if (ok && data.success) { window.location.reload(); } else { throw new Error(data.message || `Unknown server issue ${status}`); } }).catch(error => { console.error('Single Status Update Error:', error); $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert'>Update failed for Order #${orderId}: ${error.message || 'Unknown error'}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`); select.val(currentStatus); }).finally(() => { if ($(`#messageArea .status-update-alert:contains('Order #${orderId}')`).hasClass('alert-danger')) { select.prop('disabled', false); spinner.hide(); } setTimeout(() => { $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); }); }, 6000); }); }
+    // Initialize DataTables and handle initial flash messages
     $(document).ready(function() { setTimeout(function() { $('#messageArea .alert').not('.status-update-alert').fadeOut('slow'); }, 4000); $('#currentOrdersTable').DataTable({ "pageLength": 10, "order": [[ 2, 'desc' ]], "columnDefs": [ { "orderable": false, "targets": [6, 7] } ], "language": { "search": "Filter current orders:" } }); $('#completedOrdersTable').DataTable({ "pageLength": 10, "order": [[ 2, 'desc' ]], "columnDefs": [ { "orderable": false, "targets": 7 } ], "language": { "search": "Filter completed orders:" } }); });
 </script>
 

@@ -4,7 +4,7 @@ session_start();
 // --- Configuration & DB Connection ---
 $host = "localhost"; $username = "root"; $password = ""; $database = "ABC_DB";
 $pdo = null; $dbError = ''; $products = [];
-$category_id = 1; // Example
+$category_id = 5; // Example
 $category_name = "Studio and Broadcast Cameras"; // Example
 $userFirstName = 'Guest'; // Default
 
@@ -143,7 +143,7 @@ $currentPage = basename($_SERVER['PHP_SELF']);
 <header>
     <div class="header-left"></div> <div class="header-right">
         <form id="searchForm" style="display: flex; align-items: center;" onsubmit="return false;">
-            <input type="text" id="searchInput" placeholder="Search <?= htmlspecialchars($category_name) ?>..." aria-label="Search Products"/>
+            <input type="text" id="searchInput" placeholder="Search <?= htmlspecialchars($category_name) ?>" aria-label="Search Products"/>
         </form>
         <a href="userCart.php" class="nav-button <?= ($currentPage === 'userCart.php') ? 'active' : '' ?>" aria-label="View Cart"><i class="bi bi-cart"></i> Cart</a>
         <a href="userOrders.php" class="nav-button <?= ($currentPage === 'userOrders.php') ? 'active' : '' ?>" aria-label="My Orders"><i class="bi bi-box-seam"></i> Orders</a>
