@@ -664,4 +664,30 @@ CREATE TABLE IF NOT EXISTS ContactMessages (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Stores messages sent by users via contact form';
 
+-- Ensure AdminTable exists and uses InnoDB engine before running this.
+
+CREATE TABLE IF NOT EXISTS AdminActivityLog (
+    LogID INT AUTO_INCREMENT PRIMARY KEY,
+    -- Changed AdminID to allow NULL to match ON DELETE SET NULL rule
+    AdminID INT NULL COMMENT 'FK to AdminTable',
+    ActionType VARCHAR(100) NOT NULL COMMENT 'e.g., Product Added, User Updated, Order Status Changed',
+    RelatedRecordID VARCHAR(255) NULL COMMENT 'ID of the affected record (e.g., Product_ID, User_ID, OrderID)',
+    RecordType VARCHAR(50) NULL COMMENT 'Type of record affected (e.g., Product, User, Order)',
+    Description TEXT NULL COMMENT 'More details about the action',
+    Timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    -- Foreign Key constraint:
+    -- Links AdminActivityLog.AdminID to AdminTable.Admin_ID
+    CONSTRAINT fk_activity_admin
+        FOREIGN KEY (AdminID)
+        REFERENCES AdminTable(Admin_ID) -- Correctly references Admin_ID with underscore
+        ON DELETE SET NULL -- Action to take if the referenced Admin is deleted
+        ON UPDATE CASCADE -- Action to take if the referenced Admin_ID is updated (less common for PKs)
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Tracks actions performed by administrators';
+
+-- Optional: Add indexes for potentially frequently queried columns
+-- CREATE INDEX idx_adminactivitylog_adminid ON AdminActivityLog (AdminID);
+-- CREATE INDEX idx_adminactivitylog_timestamp ON AdminActivityLog (Timestamp);
+-- CREATE INDEX idx_adminactivitylog_actiontype ON AdminActivityLog (ActionType);
 

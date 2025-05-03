@@ -25,10 +25,8 @@ $host = "localhost"; $username = "root"; $password = ""; $database = "ABC_DB";
 $pdo = null; $dbError = '';
 
 // --- Define statuses ---
-$currentStatuses = ['Pending', 'Processing', 'Shipped'];
-$deliveredStatus = 'Delivered'; $cancelledStatus = 'Cancelled';
-$orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
-$stockDecreaseStatus = 'Shipped';
+$currentStatuses = ['Pending', 'Processing', 'Shipped']; $deliveredStatus = 'Delivered'; $cancelledStatus = 'Cancelled';
+$orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']; $stockDecreaseStatus = 'Shipped';
 
 // Initialize data arrays
 $currentOrders = []; $completedOrders = [];
@@ -47,12 +45,13 @@ try {
 // ======================================================
 if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_single_order_status') {
     // (AJAX Status Update + Stock Logic - Remains the same)
-    if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); }
-    $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT); $newStatus = $_POST['new_status'] ?? null;
-    if (!$orderId) { send_json_response(false, 'Invalid Order ID.', 400); } if (empty($newStatus) || !in_array($newStatus, $orderStatuses)) { send_json_response(false, 'Invalid Order Status selected.', 400); }
-    $stmtGetCurrentStatus = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ?"); $stmtGetCurrentStatus->execute([$orderId]); $currentOrder = $stmtGetCurrentStatus->fetch(); $currentStatus = $currentOrder['OrderStatus'] ?? null;
-    $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled');
-    $pdo->beginTransaction(); try { if ($shouldDecreaseStock) { $stmtItems = $pdo->prepare("SELECT ProductID, Quantity FROM OrderItems WHERE OrderID = ?"); $stmtItems->execute([$orderId]); $orderItemsForStock = $stmtItems->fetchAll(); if (empty($orderItemsForStock)) { throw new Exception("No items found for Order #$orderId to update stock."); } $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - :quantity) WHERE Product_ID = :productId"); foreach ($orderItemsForStock as $item) { $quantityToDecrease = $item['Quantity'] ?? 0; $productId = $item['ProductID'] ?? null; if ($productId && $quantityToDecrease > 0) { $stmtUpdateStock->execute([':quantity' => $quantityToDecrease, ':productId' => $productId]); if ($stmtUpdateStock->rowCount() == 0) { error_log("Stock update no effect: Prod={$productId} Ord={$orderId}"); } } } } $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId"; $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus); $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]); $updatedCount = $stmtUpdateStatus->rowCount(); $pdo->commit(); if ($updatedCount > 0 || $shouldDecreaseStock) { $_SESSION['flash_message'] = "Order #$orderId status updated to '$newStatus'." . ($shouldDecreaseStock ? " Stock levels adjusted." : ""); send_json_response(true, "Order #$orderId status updated." . ($shouldDecreaseStock ? " Stock adjusted." : ""), 200); } else { send_json_response(false, "Order #$orderId status not updated (already '$newStatus'?).", 404); } } catch (Exception $e) { $pdo->rollBack(); error_log("AJAX Single Status Update/Stock Error (OrderID $orderId): " . $e->getMessage()); send_json_response(false, 'Error updating order: ' . $e->getMessage(), 500); }
+     if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); } $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT); $newStatus = $_POST['new_status'] ?? null; if (!$orderId) { send_json_response(false, 'Invalid Order ID.', 400); } if (empty($newStatus) || !in_array($newStatus, $orderStatuses)) { send_json_response(false, 'Invalid Order Status selected.', 400); } $stmtGetCurrentStatus = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ?"); $stmtGetCurrentStatus->execute([$orderId]); $currentOrder = $stmtGetCurrentStatus->fetch(); $currentStatus = $currentOrder['OrderStatus'] ?? null; $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled'); $pdo->beginTransaction(); try { if ($shouldDecreaseStock) { $stmtItems = $pdo->prepare("SELECT ProductID, Quantity FROM OrderItems WHERE OrderID = ?"); $stmtItems->execute([$orderId]); $orderItemsForStock = $stmtItems->fetchAll(); if (empty($orderItemsForStock)) { throw new Exception("No items found for Order #$orderId to update stock."); } $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET Stock = GREATEST(0, Stock - :quantity) WHERE Product_ID = :productId"); foreach ($orderItemsForStock as $item) { $quantityToDecrease = $item['Quantity'] ?? 0; $productId = $item['ProductID'] ?? null; if ($productId && $quantityToDecrease > 0) { $stmtUpdateStock->execute([':quantity' => $quantityToDecrease, ':productId' => $productId]); if ($stmtUpdateStock->rowCount() == 0) { error_log("Stock update no effect: Prod={$productId} Ord={$orderId}"); } } } }
+        // Log admin activity for status change
+        $logDesc = "Admin updated status for Order #" . $orderId . " to '" . htmlspecialchars($newStatus) . "'";
+        $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Order Status Update', ?, 'Order', ?)");
+        $logStmt->execute([$_SESSION['admin_id'], $orderId, $logDesc]);
+
+        $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId"; $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus); $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]); $updatedCount = $stmtUpdateStatus->rowCount(); $pdo->commit(); if ($updatedCount > 0 || $shouldDecreaseStock) { $_SESSION['flash_message'] = "Order #$orderId status updated to '$newStatus'." . ($shouldDecreaseStock ? " Stock levels adjusted." : ""); send_json_response(true, "Order #$orderId status updated." . ($shouldDecreaseStock ? " Stock adjusted." : ""), 200); } else { send_json_response(false, "Order #$orderId status not updated (already '$newStatus'?).", 404); } } catch (Exception $e) { $pdo->rollBack(); error_log("AJAX Single Status Update/Stock Error (OrderID $orderId): " . $e->getMessage()); send_json_response(false, 'Error updating order: ' . $e->getMessage(), 500); }
 }
 
 // ==============================================
@@ -73,12 +72,12 @@ $admin_links = [
     "Users" => "adminUser.php",
     "Products" => "adminProduct.php",
     "Orders" => "adminOrders.php",
-    "Messages" => "adminMessages.php", // Added Messages Link
+    "Messages" => "adminMessages.php",
     "Reports" => "adminReports.php"
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 
-// Prepare admin username for header
+// (Prepare admin username, flash messages remain same)
 $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
@@ -216,7 +215,10 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
                                 </tr>
                             <?php endforeach; ?>
                         <?php elseif (empty($dbError)): ?>
-                            <tr><td class="text-center text-muted" style="font-style: italic;">No current orders found.</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                            <tr>
+                                 <td class="text-center text-muted" style="font-style: italic;">No current orders found.</td>
+                                 <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                             </tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
@@ -252,7 +254,10 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
                                 </tr>
                             <?php endforeach; ?>
                         <?php elseif (empty($dbError)): ?>
-                             <tr><td class="text-center text-muted" style="font-style: italic;">No completed or cancelled orders found.</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                             <tr>
+                                 <td class="text-center text-muted" style="font-style: italic;">No completed or cancelled orders found.</td>
+                                 <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                             </tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

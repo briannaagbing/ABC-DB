@@ -57,8 +57,27 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && 
     if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); }
     $messageId = filter_input(INPUT_POST, 'MessageID', FILTER_VALIDATE_INT); $newStatus = $_POST['new_status'] ?? null;
     if (!$messageId) { send_json_response(false, 'Invalid Message ID.', 400); } if (empty($newStatus) || !in_array($newStatus, $messageStatuses)) { send_json_response(false, 'Invalid Message Status selected.', 400); }
-    try { $sql = "UPDATE ContactMessages SET Status = :newStatus WHERE MessageID = :messageId"; $stmt = $pdo->prepare($sql); $stmt->execute([':newStatus' => $newStatus, ':messageId' => $messageId]); $updatedCount = $stmt->rowCount(); if ($updatedCount > 0) { $_SESSION['flash_message'] = "Message #$messageId status updated to '$newStatus'."; send_json_response(true, "Message #$messageId status updated to '$newStatus'.", 200); } else { send_json_response(false, "Message #$messageId status not updated (already '$newStatus'?).", 404); } } catch (PDOException $e) { error_log("AJAX Message Status Update Error (MessageID $messageId): " . $e->getMessage()); send_json_response(false, 'Database error updating status.', 500); }
+    try {
+        // Log the status change activity
+        $logDesc = "Admin updated status for Message #" . $messageId . " to '" . htmlspecialchars($newStatus) . "'";
+        $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Message Status Update', ?, 'Message', ?)");
+        $logStmt->execute([$_SESSION['admin_id'], $messageId, $logDesc]);
+
+        // Update the ContactMessages table
+        $sql = "UPDATE ContactMessages SET Status = :newStatus WHERE MessageID = :messageId";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([':newStatus' => $newStatus, ':messageId' => $messageId]);
+        $updatedCount = $stmt->rowCount();
+
+        if ($updatedCount > 0) { $_SESSION['flash_message'] = "Message #$messageId status updated to '$newStatus'."; send_json_response(true, "Message #$messageId status updated to '$newStatus'.", 200); }
+        else { send_json_response(false, "Message #$messageId status not updated (already '$newStatus'?).", 404); }
+    } catch (PDOException $e) { error_log("AJAX Message Status Update Error (MessageID $messageId): " . $e->getMessage()); send_json_response(false, 'Database error updating status.', 500); }
+      catch (Exception $e) { // Catch potential logging errors
+         error_log("Error during message status update process (ID: $messageId): " . $e->getMessage());
+         send_json_response(false, 'An unexpected error occurred during status update.', 500);
+     }
 }
+
 
 // ==============================================
 // --- REGULAR PAGE LOAD DATA FETCHING ---
@@ -79,7 +98,6 @@ $admin_links = [
     "Orders" => "adminOrders.php",
     "Messages" => "adminMessages.php", // <<< Link to self
     "Reports" => "adminReports.php"
-    // Logout handled separately below
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 

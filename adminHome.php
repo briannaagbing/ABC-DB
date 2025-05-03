@@ -23,6 +23,9 @@ $dbError = '';        // Initialize DB Error message
 // Initialize data arrays for notifications
 $newOrders = [];
 $lowStockItems = [];
+$newMessages = [];
+$adminActivityLog = []; // For admin activity
+$numberOfRecentItems = 5; // Number of recent items to show per table
 
 // --- Connect to Database and Fetch Notification Data ---
 try {
@@ -33,36 +36,60 @@ try {
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
 
-    // Fetch Recent New Orders
+    // Fetch Recent New Orders (Corrected query)
     $newOrderStatus = ['Pending', 'Processing'];
     $inPlaceholdersNew = implode(',', array_fill(0, count($newOrderStatus), '?'));
-    $sqlNewOrders = "SELECT o.OrderID, o.OrderDate, o.User_ID, u.Username FROM Orders o JOIN UserTable u ON o.User_ID = u.User_ID WHERE o.OrderStatus IN ($inPlaceholdersNew) ORDER BY o.OrderDate DESC LIMIT 5";
+    $sqlNewOrders = "SELECT o.OrderID, o.OrderDate, o.User_ID, u.Username
+                     FROM Orders o
+                     JOIN UserTable u ON o.User_ID = u.User_ID
+                     WHERE o.OrderStatus IN ($inPlaceholdersNew)
+                     ORDER BY o.OrderDate DESC
+                     LIMIT ?"; // Use ? for LIMIT
     $stmtNewOrders = $pdo->prepare($sqlNewOrders);
-    $stmtNewOrders->execute($newOrderStatus);
+    $paramsNewOrders = $newOrderStatus; // Start with statuses
+    $paramsNewOrders[] = $numberOfRecentItems; // Add limit value at the end
+    $stmtNewOrders->execute($paramsNewOrders);
     $newOrders = $stmtNewOrders->fetchAll();
 
-    // Fetch Low Stock Products
+    // Fetch Low Stock Products (Correct query)
     $lowStockThreshold = 3;
-    $sqlLowStock = "SELECT Product_ID, Product_name, Stock FROM ProductTable WHERE Stock < :threshold AND Stock >= 0 ORDER BY Stock ASC, Product_name ASC LIMIT 10";
+    $sqlLowStock = "SELECT Product_ID, Product_name, Stock FROM ProductTable WHERE Stock < :threshold AND Stock >= 0 ORDER BY Stock ASC, Product_name ASC LIMIT :limit";
     $stmtLowStock = $pdo->prepare($sqlLowStock);
-    $stmtLowStock->execute([':threshold' => $lowStockThreshold]);
+    $stmtLowStock->bindParam(':threshold', $lowStockThreshold, PDO::PARAM_INT);
+    $stmtLowStock->bindParam(':limit', $numberOfRecentItems, PDO::PARAM_INT);
+    $stmtLowStock->execute(); // Execute without params as they are bound
     $lowStockItems = $stmtLowStock->fetchAll();
 
-    $sqlNewMessages = "
-        SELECT MessageID, UserEmail, Subject, SubmittedAt
-        FROM ContactMessages
-        WHERE Status = 'New' -- Only fetch messages marked as 'New'
-        ORDER BY SubmittedAt DESC
-        LIMIT 5"; // Show latest 5 new messages
+    // Fetch Recent New Messages (Correct query)
+    $sqlNewMessages = "SELECT MessageID, UserEmail, Subject, SubmittedAt FROM ContactMessages WHERE Status = 'New' ORDER BY SubmittedAt DESC LIMIT :limit";
     $stmtNewMessages = $pdo->prepare($sqlNewMessages);
-    $stmtNewMessages->execute();
+    $stmtNewMessages->bindParam(':limit', $numberOfRecentItems, PDO::PARAM_INT);
+    $stmtNewMessages->execute(); // Execute without params
     $newMessages = $stmtNewMessages->fetchAll();
+
+    // Fetch Recent Admin Activity (Corrected query)
+    // Assumes AdminActivityLog table and AdminTable exist with correct columns
+    $sqlActivity = "
+        SELECT aa.Timestamp, aa.ActionType, aa.Description, a.Admin_username AS AdminUsername -- Corrected column name
+        FROM AdminActivityLog aa
+        LEFT JOIN AdminTable a ON aa.AdminID = a.Admin_ID -- Correct JOIN condition based on schema
+        ORDER BY aa.Timestamp DESC
+        LIMIT :limit";
+    $stmtActivity = $pdo->prepare($sqlActivity);
+    $stmtActivity->bindParam(':limit', $numberOfRecentItems, PDO::PARAM_INT);
+    $stmtActivity->execute(); // Execute without params
+    $adminActivityLog = $stmtActivity->fetchAll();
+
 
 } catch (PDOException $e) {
     $dbError = "Database Connection or Query failed: " . $e->getMessage();
     error_log("Admin Dashboard DB Error: " . $e->getMessage());
      if (stripos($e->getMessage(), 'Stock') !== false) { $dbError .= "<br><b>Note:</b> The 'Stock' column might be missing..."; }
-     $newOrders = []; $lowStockItems = []; $newMessages = [];
+     if (stripos($e->getMessage(), 'AdminActivityLog') !== false) { $dbError .= "<br><b>Note:</b> Cannot load activity log. The 'AdminActivityLog' table might be missing or misnamed."; }
+     elseif (stripos($e->getMessage(), 'Admin_username') !== false) { $dbError .= "<br><b>Note:</b> Cannot load activity log. Check 'AdminTable' for 'Admin_username' column."; }
+
+    // Ensure all arrays are empty on error
+    $newOrders = []; $lowStockItems = []; $newMessages = []; $adminActivityLog = [];
 }
 
 // --- Define Admin Links (Logout REMOVED, Messages Added) ---
@@ -71,9 +98,8 @@ $admin_links = [
     "Users" => "adminUser.php",
     "Products" => "adminProduct.php",
     "Orders" => "adminOrders.php",
-    "Messages" => "adminMessages.php", // <<< Added Messages Link
+    "Messages" => "adminMessages.php",
     "Reports" => "adminReports.php"
-    // Logout is handled separately below
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 
@@ -163,9 +189,8 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
             if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
             if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
             if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
-            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> '; // <<< Icon for Messages
+            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
             if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
-            // Logout icon handled separately below
             echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
         }
         ?>
@@ -179,7 +204,7 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 </div><div class="main">
 
     <div id="messageArea">
-        <?php if (!empty($dbError)): ?><div class='alert alert-danger' role='alert'><strong>Database Error:</strong> <?= htmlspecialchars($dbError) ?></div><?php endif; ?>
+        <?php if (!empty($dbError)): ?><div class='alert alert-danger' role='alert'><strong>Database Error:</strong> <?= nl2br(htmlspecialchars($dbError)) ?></div><?php endif; ?>
         <?php if (!empty($flashMessage)): ?><div class='alert alert-success alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashMessage) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
         <?php if (!empty($flashError)): ?><div class='alert alert-danger alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashError) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
     </div>
@@ -187,78 +212,100 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
     <div class="dashboard-content mb-4">
         <div style="text-align: center;"> <h1 class="mb-3">Admin Dashboard</h1></div>
         <p class="lead text-center">Welcome, <?php echo $admin_username; ?>! Overview of recent activity.</p>
+         </div>
 
     <?php if ($pdo): // Only show notification cards if DB connection was successful ?>
         <div class="row">
-
-        <div class="col-lg-4 col-md-6 mb-4"> <div class="card h-100"> <div class="card-header bg-info text-white"><i class="bi bi-inbox-fill"></i> Recent New Orders</div>
-                <div class="card-body p-0 d-flex flex-column"> <?php if (!empty($newOrders)): ?>
-                        <ul class="list-group list-group-flush flex-grow-1"> <?php foreach ($newOrders as $order): ?>
-                                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
-                                    <div> Order #<?= htmlspecialchars($order['OrderID']) ?> <small class="d-block text-muted">By <?= htmlspecialchars($order['Username']) ?> on <?= htmlspecialchars(date('M d, Y H:i', strtotime($order['OrderDate']))) ?></small> </div>
-                                    <a href="adminOrderDetails.php?order_id=<?= $order['OrderID'] ?>" class="btn btn-sm btn-outline-primary mt-1 mt-md-0">View</a>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <div class="card-footer text-center bg-light"> <a href="adminOrders.php">View All Current Orders...</a>
-                        </div>
-                    <?php else: ?>
-                        <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No new orders requiring attention.</p>
-                    <?php endif; ?>
+             <div class="col-lg-4 col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-info text-white"><i class="bi bi-inbox-fill"></i> Recent New Orders</div>
+                    <div class="card-body p-0 d-flex flex-column">
+                        <?php if (!empty($newOrders)): ?>
+                            <ul class="list-group list-group-flush flex-grow-1">
+                                <?php foreach ($newOrders as $order): ?>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                        <div> Order #<?= htmlspecialchars($order['OrderID']) ?> <small class="d-block text-muted">By <?= htmlspecialchars($order['Username']) ?> on <?= htmlspecialchars(date('M d, Y H:i', strtotime($order['OrderDate']))) ?></small> </div>
+                                        <a href="adminOrderDetails.php?order_id=<?= $order['OrderID'] ?>" class="btn btn-sm btn-outline-primary mt-1 mt-md-0">View</a>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                             <div class="card-footer text-center bg-light"><a href="adminOrders.php">View All Current Orders...</a></div>
+                        <?php else: ?>
+                            <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No new orders.</p>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="col-lg-4 col-md-6 mb-4"> <div class="card h-100"> <div class="card-header bg-warning text-dark"><i class="bi bi-exclamation-triangle-fill"></i> Low Stock Items (&lt; <?= $lowStockThreshold ?>)</div>
-                <div class="card-body p-0 d-flex flex-column">
-                    <?php if (!empty($lowStockItems)): ?>
-                        <ul class="list-group list-group-flush flex-grow-1">
-                            <?php foreach ($lowStockItems as $item): ?>
-                                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
-                                    <div> <?= htmlspecialchars($item['Product_name']) ?> <small class="d-block low-stock-level">Only <?= htmlspecialchars($item['Stock']) ?> left!</small> </div>
-                                    <a href="adminProduct.php?edit_id=<?= htmlspecialchars($item['Product_ID']) ?>" class="btn btn-sm btn-outline-secondary mt-1 mt-md-0">Edit</a>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <div class="card-footer text-center bg-light">
-                            <a href="adminProduct.php">View All Products...</a>
-                        </div>
-                    <?php elseif (stripos($dbError,'Stock') !== false): ?>
-                        <p class="text-center text-danger p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">Could not load stock levels. Check database schema.</p>
-                    <?php else: ?>
-                        <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No products currently low on stock.</p>
-                    <?php endif; ?>
+            <div class="col-lg-4 col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-warning text-dark"><i class="bi bi-exclamation-triangle-fill"></i> Low Stock Items (&lt; <?= $lowStockThreshold ?>)</div>
+                     <div class="card-body p-0 d-flex flex-column">
+                        <?php if (!empty($lowStockItems)): ?>
+                            <ul class="list-group list-group-flush flex-grow-1">
+                                <?php foreach ($lowStockItems as $item): ?>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                        <div> <?= htmlspecialchars($item['Product_name']) ?> <small class="d-block low-stock-level">Only <?= htmlspecialchars($item['Stock']) ?> left!</small> </div>
+                                        <a href="adminProduct.php?edit_id=<?= htmlspecialchars($item['Product_ID']) ?>" class="btn btn-sm btn-outline-secondary mt-1 mt-md-0">Edit</a>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                             <div class="card-footer text-center bg-light"><a href="adminProduct.php">View All Products...</a></div>
+                        <?php elseif (stripos($dbError,'Stock') !== false): ?>
+                            <p class="text-center text-danger p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">Error loading stock levels.</p>
+                        <?php else: ?>
+                            <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No low stock items.</p>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <div class="col-lg-4 col-md-6 mb-4"> <div class="card h-100"> <div class="card-header bg-success text-white"><i class="bi bi-envelope-fill"></i> Recent New Messages</div>
-                <div class="card-body p-0 d-flex flex-column">
-                    <?php if (!empty($newMessages)): ?>
-                        <ul class="list-group list-group-flush flex-grow-1">
-                            <?php foreach ($newMessages as $msg): ?>
-                                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
-                                    <div>
-                                        <?= htmlspecialchars($msg['Subject']) ?>
-                                        <small class="d-block text-muted">From <?= htmlspecialchars($msg['UserEmail']) ?> on <?= htmlspecialchars(date('M d, Y H:i', strtotime($msg['SubmittedAt']))) ?></small>
-                                    </div>
-                                    <a href="adminMessages.php#message-row-<?= $msg['MessageID'] ?>" class="btn btn-sm btn-outline-primary mt-1 mt-md-0">View</a> </li>
-                            <?php endforeach; ?>
-                        </ul>
-                        <div class="card-footer text-center bg-light">
-                            <a href="adminMessages.php">View All Messages...</a>
-                        </div>
-                    <?php else: ?>
-                        <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No new messages.</p>
-                    <?php endif; ?>
+            <div class="col-lg-4 col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-success text-white"><i class="bi bi-envelope-fill"></i> Recent New Messages</div>
+                     <div class="card-body p-0 d-flex flex-column">
+                        <?php if (!empty($newMessages)): ?>
+                            <ul class="list-group list-group-flush flex-grow-1">
+                                <?php foreach ($newMessages as $msg): ?>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                        <div> <?= htmlspecialchars($msg['Subject']) ?> <small class="d-block text-muted">From <?= htmlspecialchars($msg['UserEmail']) ?> on <?= htmlspecialchars(date('M d, Y H:i', strtotime($msg['SubmittedAt']))) ?></small> </div>
+                                        <a href="adminMessages.php#message-row-<?= $msg['MessageID'] ?>" class="btn btn-sm btn-outline-primary mt-1 mt-md-0">View</a>
+                                    </li>
+                                <?php endforeach; ?>
+                            </ul>
+                             <div class="card-footer text-center bg-light"><a href="adminMessages.php">View All Messages...</a></div>
+                        <?php else: ?>
+                            <p class="text-center text-muted p-3 mb-0 flex-grow-1 d-flex align-items-center justify-content-center">No new messages.</p>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
-        </div>
+        </div> <div class="row">
+            <div class="col-12 mb-4"> <div class="card h-100">
+                    <div class="card-header bg-secondary text-white"><i class="bi bi-list-check"></i> Recent Admin Activity</div>
+                    <div class="card-body p-0">
+                        <?php if (!empty($adminActivityLog)): ?>
+                            <ul class="list-group list-group-flush">
+                                <?php foreach ($adminActivityLog as $log): ?>
+                                    <li class="list-group-item">
+                                        <div>
+                                            <?= htmlspecialchars($log['Description']) ?>
+                                            <small class="d-block text-muted">By <?= htmlspecialchars($log['AdminUsername'] ?? 'Unknown Admin') ?> on <?= htmlspecialchars(date('M d, Y H:i', strtotime($log['Timestamp']))) ?></small>
+                                        </div>
+                                        </li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php elseif (stripos($dbError,'AdminActivityLog') !== false || stripos($dbError,'Admin_username') !== false): // Check for specific errors ?>
+                             <p class="text-center text-danger p-3 mb-0">Could not load activity log. Check AdminActivityLog table/columns or AdminTable/Admin_username column.</p>
+                        <?php else: ?>
+                            <p class="text-center text-muted p-3 mb-0">No recent admin activity recorded.</p>
+                        <?php endif; ?>
+                    </div>
+                     </div>
+            </div>
         </div> <?php else: ?>
          <div class='alert alert-danger' role='alert'>Cannot display dashboard content because database connection failed.</div>
     <?php endif; // End $pdo check ?>
 
-</div></div><footer>
+</div><footer>
     <p>&copy; <?php echo date("Y"); ?> ABC|DB. All rights reserved. Admin Panel.</p>
 </footer>
 

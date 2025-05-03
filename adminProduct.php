@@ -14,18 +14,22 @@ if (!isset($_SESSION['admin_id'])) {
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$username = "root";
-$password = "";
-$database = "ABC_DB";
-$pdo = null;
-$dbError = '';
+$username = "root"; // Use a dedicated user in production
+$password = "";     // Use a strong password in production
+$database = "ABC_DB"; // Make sure this matches your DB name
+$pdo = null;          // Initialize PDO variable
+$dbError = '';        // Initialize DB Error message
 
 try {
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
-    $pdo = new PDO($dsn, $username, $password, [ PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false ]);
+    $pdo = new PDO($dsn, $username, $password, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
 } catch (PDOException $e) {
     $dbError = "Database Connection failed: " . $e->getMessage();
-    die("<div class='alert alert-danger m-3'>".$dbError."</div>"); // Stop if DB connection fails
+    // Allow page load but show error
 }
 
 // Initialize variables
@@ -36,18 +40,89 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 $formError = '';
 $categories = []; $products = [];
 
+
 // ==============================================
 // --- PROCESS ACTIONS (Delete, Create, Update) ---
 // ==============================================
-// (PHP Logic for Delete, Create, Update remains the same)
-// --- 1) Handle Delete ---
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['delete_id'])) { $delete_id = $_GET['delete_id']; if (!empty($delete_id)) { try { $pdo->beginTransaction(); $stmt_img = $pdo->prepare("DELETE FROM ImageTable WHERE Product_ID = :product_id"); $stmt_img->execute([':product_id' => $delete_id]); $stmt_desc = $pdo->prepare("DELETE FROM DescriptionTable WHERE Product_ID = :product_id"); $stmt_desc->execute([':product_id' => $delete_id]); $stmt_product = $pdo->prepare("DELETE FROM ProductTable WHERE Product_ID = :product_id"); $stmt_product->execute([':product_id' => $delete_id]); $pdo->commit(); $_SESSION['flash_message'] = "Product (ID: " . htmlspecialchars($delete_id) . ") and associated data deleted successfully."; } catch (PDOException $e) { $pdo->rollBack(); error_log("Error deleting product ID $delete_id: " . $e->getMessage()); if ($e->getCode() == '23000') { $_SESSION['flash_error'] = "Cannot delete product (ID: $delete_id). Referenced in carts or orders."; } else { $_SESSION['flash_error'] = "Error deleting product: " . $e->getMessage(); } } } else { $_SESSION['flash_error'] = "Invalid Product ID for deletion."; } header("Location: adminProduct.php"); exit(); }
-// --- 2) Handle Create & Update (POST request) ---
-if ($_SERVER['REQUEST_METHOD'] === 'POST') { $productId = $_POST['Product_ID'] ?: null; $productName = trim($_POST['Product_name'] ?? ''); $priceInput = $_POST['Price'] ?? ''; $stockInput = $_POST['Stock'] ?? ''; $categoryId = filter_input(INPUT_POST, 'Category_ID', FILTER_VALIDATE_INT) ?: null; $dimension = trim($_POST['Dimension'] ?? ''); $features = trim($_POST['Features'] ?? ''); $formError = ''; if (empty($productName)) $formError = 'Product Name is required.'; elseif (empty($priceInput) || !is_numeric($priceInput) || $priceInput < 0) $formError = 'Valid Price is required.'; elseif ($stockInput === '' || !ctype_digit($stockInput)) $formError = 'Valid non-negative integer Stock quantity is required.'; elseif (empty($categoryId)) $formError = 'Valid Category is required.'; elseif (strlen($dimension) > 200) $formError = 'Dimension text is too long (max 200 chars).'; $price = $priceInput; $stock = intval($stockInput); if (empty($formError)) { try { $pdo->beginTransaction(); $currentProductId = $productId; if (!empty($productId)) { /* UPDATE */ $sql = "UPDATE ProductTable SET Product_name = :name, Price = :price, Stock = :stock, Category_ID = :cat_id WHERE Product_ID = :id"; $stmt = $pdo->prepare($sql); $stmt->execute([':name' => $productName, ':price' => $price, ':stock' => $stock, ':cat_id' => $categoryId, ':id' => $productId]); $_SESSION['flash_message'] = "Product (ID: " . htmlspecialchars($productId) . ") updated successfully."; } else { /* CREATE */ $newProductId = 'P' . strtoupper(substr(uniqid(), -7)); $currentProductId = $newProductId; $sql = "INSERT INTO ProductTable (Product_ID, Product_name, Price, Stock, Category_ID) VALUES (:id, :name, :price, :stock, :cat_id)"; $stmt = $pdo->prepare($sql); $stmt->execute([':id' => $newProductId, ':name' => $productName, ':price' => $price, ':stock' => $stock, ':cat_id' => $categoryId]); $_SESSION['flash_message'] = "Product '" . htmlspecialchars($productName) . "' added successfully (ID: $newProductId)."; } /* Insert/Update Description */ $stmtDescCheck = $pdo->prepare("SELECT Desc_ID FROM DescriptionTable WHERE Product_ID = :product_id"); $stmtDescCheck->execute([':product_id' => $currentProductId]); $existingDesc = $stmtDescCheck->fetch(); if ($existingDesc) { $sqlDesc = "UPDATE DescriptionTable SET Category_ID = :category_id, Dimension = :dimension, Features = :features WHERE Product_ID = :product_id"; $stmtDesc = $pdo->prepare($sqlDesc); $stmtDesc->execute([':category_id' => $categoryId,':dimension' => $dimension ?: null,':features' => $features ?: null,':product_id' => $currentProductId]); } else { $sqlDesc = "INSERT INTO DescriptionTable (Product_ID, Category_ID, Dimension, Features) VALUES (:product_id, :category_id, :dimension, :features)"; $stmtDesc = $pdo->prepare($sqlDesc); $stmtDesc->execute([':product_id' => $currentProductId,':category_id' => $categoryId,':dimension' => $dimension ?: null,':features' => $features ?: null]); } $pdo->commit(); header('Location: adminProduct.php'); exit; } catch (PDOException $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } error_log("Create/Update Product Error: " . $e->getMessage()); if ($e->getCode() == '23000') { $formError = "Database error: Duplicate entry or constraint violation."; } else { $formError = "Database error saving product: " . $e->getMessage(); } $editProduct = $_POST; $editProduct['Product_ID'] = $productId; $editing = !empty($productId); } } else { $editProduct = $_POST; $editProduct['Product_ID'] = $productId; $editing = !empty($productId); } }
-// --- 3) Handle Edit Request (GET) ---
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['edit_id'])) { $edit_id = $_GET['edit_id']; if (!empty($edit_id)) { $stmt = $pdo->prepare("SELECT p.*, dt.Dimension, dt.Features FROM ProductTable p LEFT JOIN DescriptionTable dt ON p.Product_ID = dt.Product_ID WHERE p.Product_ID = ?"); $stmt->execute([$edit_id]); $fetchedProduct = $stmt->fetch(PDO::FETCH_ASSOC); if ($fetchedProduct) { $editing = true; $editProduct = $fetchedProduct; } else { $_SESSION['flash_error'] = "Product with ID " . htmlspecialchars($edit_id) . " not found."; header('Location: adminProduct.php'); exit; } } }
-// --- 4) Fetch Data for Display ---
-try { $categories = $pdo->query("SELECT Category_ID, Category_name FROM CategoryTable ORDER BY Category_name")->fetchAll(PDO::FETCH_ASSOC); $products = $pdo->query("SELECT p.Product_ID, p.Product_name, p.Price, p.Stock, c.Category_name, dt.Dimension, dt.Features FROM ProductTable p LEFT JOIN CategoryTable c ON p.Category_ID = c.Category_ID LEFT JOIN DescriptionTable dt ON p.Product_ID = dt.Product_ID ORDER BY p.Product_name ASC")->fetchAll(PDO::FETCH_ASSOC); } catch (PDOException $e) { $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching data: " . $e->getMessage(); if (stripos($e->getMessage(), 'Stock') !== false) { $dbError .= "<br><b>Note:</b> 'Stock' column missing?"; } $products = []; $categories = []; }
+if ($pdo && !$dbError) { // Proceed only if DB connection was successful
+    // --- 1) Handle Delete ---
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['delete_id'])) {
+        $delete_id = $_GET['delete_id']; // Product_ID is VARCHAR
+        if (!empty($delete_id)) {
+            try {
+                $pdo->beginTransaction();
+                // Log activity BEFORE deleting
+                $logDesc = "Admin deleted product (ID: " . htmlspecialchars($delete_id) . ")";
+                $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Product Deleted', ?, 'Product', ?)");
+                $logStmt->execute([$_SESSION['admin_id'], $delete_id, $logDesc]);
+
+                // Delete associated records first
+                $stmt_img = $pdo->prepare("DELETE FROM ImageTable WHERE Product_ID = :product_id"); $stmt_img->execute([':product_id' => $delete_id]);
+                $stmt_desc = $pdo->prepare("DELETE FROM DescriptionTable WHERE Product_ID = :product_id"); $stmt_desc->execute([':product_id' => $delete_id]);
+                $stmt_cart = $pdo->prepare("DELETE FROM CartTable WHERE Product_ID = :product_id"); $stmt_cart->execute([':product_id' => $delete_id]);
+                $stmt_order_items = $pdo->prepare("DELETE FROM OrderItems WHERE ProductID = :product_id"); $stmt_order_items->execute([':product_id' => $delete_id]);
+                $stmt_product = $pdo->prepare("DELETE FROM ProductTable WHERE Product_ID = :product_id"); $stmt_product->execute([':product_id' => $delete_id]);
+
+                $pdo->commit();
+                $_SESSION['flash_message'] = "Product (ID: " . htmlspecialchars($delete_id) . ") and associated data deleted successfully.";
+
+            } catch (PDOException $e) {
+                $pdo->rollBack(); error_log("Error deleting product ID $delete_id: " . $e->getMessage());
+                 if ($e->getCode() == '23000') { $_SESSION['flash_error'] = "Cannot delete product (ID: $delete_id). It might be referenced in existing orders."; }
+                 else { $_SESSION['flash_error'] = "Error deleting product: " . $e->getMessage(); }
+            } catch (Exception $e) { // Catch potential logging errors too
+                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                 error_log("Error during product deletion process (ID: $delete_id): " . $e->getMessage());
+                 $_SESSION['flash_error'] = "An unexpected error occurred during deletion.";
+            }
+        } else { $_SESSION['flash_error'] = "Invalid Product ID provided for deletion."; }
+        header("Location: adminProduct.php"); exit();
+    }
+    // --- 2) Handle Create & Update (POST request) ---
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $productId = $_POST['Product_ID'] ?: null; $productName = trim($_POST['Product_name'] ?? ''); $priceInput = $_POST['Price'] ?? ''; $stockInput = $_POST['Stock'] ?? ''; $categoryId = filter_input(INPUT_POST, 'Category_ID', FILTER_VALIDATE_INT) ?: null; $dimension = trim($_POST['Dimension'] ?? ''); $features = trim($_POST['Features'] ?? ''); $formError = '';
+        if (empty($productName)) $formError = 'Product Name is required.'; elseif (empty($priceInput) || !is_numeric($priceInput) || $priceInput < 0) $formError = 'Valid Price is required.'; elseif ($stockInput === '' || !ctype_digit($stockInput)) $formError = 'Valid non-negative integer Stock quantity is required.'; elseif (empty($categoryId)) $formError = 'Valid Category is required.'; elseif (strlen($dimension) > 200) $formError = 'Dimension text is too long (max 200 chars).';
+        $price = $priceInput; $stock = intval($stockInput);
+        if (empty($formError)) {
+            try {
+                $pdo->beginTransaction(); $currentProductId = $productId; $logAction = ''; $logDescription = '';
+                 if (!empty($productId)) { /* UPDATE */
+                    $sql = "UPDATE ProductTable SET Product_name = :name, Price = :price, Stock = :stock, Category_ID = :cat_id WHERE Product_ID = :id"; $stmt = $pdo->prepare($sql); $stmt->execute([':name' => $productName, ':price' => $price, ':stock' => $stock, ':cat_id' => $categoryId, ':id' => $productId]);
+                    $logAction = "Product Updated"; $logDescription = "Admin updated product '" . htmlspecialchars($productName) . "' (ID: " . htmlspecialchars($productId) . ")"; $_SESSION['flash_message'] = "Product (ID: " . htmlspecialchars($productId) . ") updated successfully.";
+                } else { /* CREATE */
+                    $newProductId = 'P' . strtoupper(substr(uniqid(), -7)); $currentProductId = $newProductId;
+                    $sql = "INSERT INTO ProductTable (Product_ID, Product_name, Price, Stock, Category_ID, AddedByAdminID) VALUES (:id, :name, :price, :stock, :cat_id, :admin_id)"; $stmt = $pdo->prepare($sql); $stmt->execute([':id' => $newProductId, ':name' => $productName, ':price' => $price, ':stock' => $stock, ':cat_id' => $categoryId, ':admin_id' => $_SESSION['admin_id']]);
+                    $logAction = "Product Added"; $logDescription = "Admin added product '" . htmlspecialchars($productName) . "' (ID: $newProductId)"; $_SESSION['flash_message'] = "Product '" . htmlspecialchars($productName) . "' added successfully (ID: $newProductId).";
+                }
+                 /* Insert/Update Description */
+                 $stmtDescCheck = $pdo->prepare("SELECT Desc_ID FROM DescriptionTable WHERE Product_ID = :product_id"); $stmtDescCheck->execute([':product_id' => $currentProductId]); $existingDesc = $stmtDescCheck->fetch();
+                 if ($existingDesc) { $sqlDesc = "UPDATE DescriptionTable SET Category_ID = :category_id, Dimension = :dimension, Features = :features WHERE Product_ID = :product_id"; $stmtDesc = $pdo->prepare($sqlDesc); $stmtDesc->execute([':category_id' => $categoryId,':dimension' => $dimension ?: null,':features' => $features ?: null,':product_id' => $currentProductId]); }
+                 else { $sqlDesc = "INSERT INTO DescriptionTable (Product_ID, Category_ID, Dimension, Features) VALUES (:product_id, :category_id, :dimension, :features)"; $stmtDesc = $pdo->prepare($sqlDesc); $stmtDesc->execute([':product_id' => $currentProductId,':category_id' => $categoryId,':dimension' => $dimension ?: null,':features' => $features ?: null]); }
+                 /* Log Admin Activity */
+                 if ($logAction && $currentProductId) { $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, ?, ?, ?, ?)"); $logStmt->execute([ $_SESSION['admin_id'], $logAction, $currentProductId, 'Product', $logDescription ]); }
+                $pdo->commit(); header('Location: adminProduct.php'); exit;
+            } catch (PDOException $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } error_log("Create/Update Product Error: " . $e->getMessage()); if ($e->getCode() == '23000') { $formError = "Database error: Duplicate Product ID or constraint violation."; } else { $formError = "Database error saving product: " . $e->getMessage(); } $editProduct = $_POST; $editProduct['Product_ID'] = $productId; $editing = !empty($productId); }
+              catch (Exception $e) { // Catch potential logging errors
+                 if ($pdo->inTransaction()) { $pdo->rollBack(); } error_log("Create/Update Product Process Error: " . $e->getMessage()); $formError = "An unexpected error occurred: " . $e->getMessage(); $editProduct = $_POST; $editProduct['Product_ID'] = $productId; $editing = !empty($productId);
+             }
+        } else { $editProduct = $_POST; $editProduct['Product_ID'] = $productId; $editing = !empty($productId); }
+    }
+    // --- 3) Handle Edit Request (GET) ---
+    if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['edit_id'])) {
+         $edit_id = $_GET['edit_id'];
+        if (!empty($edit_id)) {
+            $stmt = $pdo->prepare("SELECT p.*, dt.Dimension, dt.Features FROM ProductTable p LEFT JOIN DescriptionTable dt ON p.Product_ID = dt.Product_ID WHERE p.Product_ID = ?");
+            $stmt->execute([$edit_id]); $fetchedProduct = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($fetchedProduct) { $editing = true; $editProduct = $fetchedProduct; }
+            else { $_SESSION['flash_error'] = "Product with ID " . htmlspecialchars($edit_id) . " not found."; header('Location: adminProduct.php'); exit; }
+        }
+    }
+    // --- 4) Fetch Data for Display ---
+    try {
+        $categories = $pdo->query("SELECT Category_ID, Category_name FROM CategoryTable ORDER BY Category_name")->fetchAll(PDO::FETCH_ASSOC);
+        $products = $pdo->query("SELECT p.Product_ID, p.Product_name, p.Price, p.Stock, c.Category_name, dt.Dimension, dt.Features FROM ProductTable p LEFT JOIN CategoryTable c ON p.Category_ID = c.Category_ID LEFT JOIN DescriptionTable dt ON p.Product_ID = dt.Product_ID ORDER BY p.Product_name ASC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) { $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching data: " . $e->getMessage(); if (stripos($e->getMessage(), 'Stock') !== false) { $dbError .= "<br><b>Note:</b> 'Stock' column missing?"; } $products = []; $categories = []; }
+} else { $products = []; $categories = []; } // No data if no DB connection
 
 // --- Define Admin Links (Logout REMOVED) ---
 $admin_links = [ "Dashboard" => "adminHome.php", "Users" => "adminUser.php", "Products" => "adminProduct.php", "Orders" => "adminOrders.php", "Messages" => "adminMessages.php", "Reports" => "adminReports.php" ];
@@ -137,7 +212,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
             if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
             if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
             if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
-             if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> '; // Added icon
+            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
             if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
             echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
         }
