@@ -60,22 +60,6 @@ CREATE TABLE ProductTable (
     FOREIGN KEY (Category_ID) REFERENCES CategoryTable(Category_ID)
 );
 
--- Supplier Table
-CREATE TABLE SupplierTable (
-    Supplier_ID INT(5) PRIMARY KEY NOT NULL,
-    Supplier_name VARCHAR(30) NOT NULL
-);
-
--- Supplier_Product Table (Many-to-Many relationship between Supplier and Product)
-CREATE TABLE Supplier_ProductTable (
-    Supplier_ID INT(5) NOT NULL,
-    Product_ID VARCHAR(6) NOT NULL,
-    Date DATE NOT NULL,
-    PRIMARY KEY (Supplier_ID, Product_ID),
-    FOREIGN KEY (Supplier_ID) REFERENCES SupplierTable(Supplier_ID),
-    FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID)
-);
-
 -- Order Table
 CREATE TABLE OrderTable (
     Order_ID INT(5) PRIMARY KEY NOT NULL,
@@ -92,17 +76,6 @@ ADD COLUMN order_status VARCHAR(20) NOT NULL DEFAULT 'Pending' AFTER Date;
 
 ALTER TABLE OrderTable MODIFY COLUMN Date DATETIME NOT NULL;
 
--- Purchasing Table
-CREATE TABLE PurchasingTable (
-    Purchase_ID INT(5) PRIMARY KEY NOT NULL,
-    Product_ID VARCHAR(6) NOT NULL,
-    Order_ID INT(5) NOT NULL,
-    Admin_ID INT(2) NOT NULL,
-    Date DATE NOT NULL,
-    FOREIGN KEY (Product_ID) REFERENCES ProductTable(Product_ID),
-    FOREIGN KEY (Order_ID) REFERENCES OrderTable(Order_ID),
-    FOREIGN KEY (Admin_ID) REFERENCES AdminTable(Admin_ID)
-);
 
 -- Payment Table
 CREATE TABLE PaymentTable (
@@ -691,3 +664,43 @@ CREATE TABLE IF NOT EXISTS AdminActivityLog (
 -- CREATE INDEX idx_adminactivitylog_timestamp ON AdminActivityLog (Timestamp);
 -- CREATE INDEX idx_adminactivitylog_actiontype ON AdminActivityLog (ActionType);
 
+-- 1. Suppliers Table (Assuming enhancements to your basic SupplierTable)
+--    If your SupplierTable only has ID/Name, you'll need to ALTER it or create a new one.
+CREATE TABLE IF NOT EXISTS Suppliers ( -- Using a more descriptive name than SupplierTable
+    SupplierID INT AUTO_INCREMENT PRIMARY KEY,
+    SupplierName VARCHAR(100) NOT NULL UNIQUE,
+    ContactPerson VARCHAR(100) NULL,
+    Email VARCHAR(100) NULL,
+    Phone VARCHAR(50) NULL,
+    Address TEXT NULL,
+    IsActive BOOLEAN DEFAULT TRUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 2. PurchaseOrders Table (Header info) - NEW TABLE NEEDED
+CREATE TABLE IF NOT EXISTS PurchaseOrders (
+    PurchaseOrderID INT AUTO_INCREMENT PRIMARY KEY,
+    SupplierID INT NOT NULL COMMENT 'FK to Suppliers table',
+    AdminID INT NOT NULL COMMENT 'FK to AdminTable (Admin_ID)',
+    OrderDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ExpectedDeliveryDate DATE NULL,
+    Status VARCHAR(50) DEFAULT 'Pending' COMMENT 'e.g., Pending, Ordered, Received, Cancelled',
+    TotalCost DECIMAL(12, 2) NULL DEFAULT 0.00 COMMENT 'Calculated from items',
+    Notes TEXT NULL,
+    FOREIGN KEY (SupplierID) REFERENCES Suppliers(SupplierID) ON DELETE RESTRICT, -- Use Suppliers or SupplierTable depending on your actual name
+    FOREIGN KEY (AdminID) REFERENCES AdminTable(Admin_ID) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- 3. PurchaseOrderItems Table (Line items for each PO) - NEW TABLE NEEDED
+CREATE TABLE IF NOT EXISTS PurchaseOrderItems (
+    POItemID INT AUTO_INCREMENT PRIMARY KEY,
+    PurchaseOrderID INT NOT NULL,
+    ProductID VARCHAR(8) NOT NULL COMMENT 'FK to ProductTable',
+    QuantityOrdered INT NOT NULL,
+    CostPerItem DECIMAL(10, 2) NOT NULL COMMENT 'Cost from supplier for this item',
+    QuantityReceived INT NULL DEFAULT 0,
+    FOREIGN KEY (PurchaseOrderID) REFERENCES PurchaseOrders(PurchaseOrderID) ON DELETE CASCADE,
+    FOREIGN KEY (ProductID) REFERENCES ProductTable(Product_ID) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Ensure your ProductTable has Product_ID VARCHAR(8) and Product_name
+-- Ensure your AdminTable has Admin_ID INT PK
