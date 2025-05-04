@@ -281,12 +281,13 @@ $currentPage = basename($_SERVER['PHP_SELF']); // Should be userOrders.php
                                         <a href="userOrderDetails.php?order_id=<?= htmlspecialchars($order['OrderID']) ?>" class="btn btn-outline-info btn-sm" title="View Order Details">
                                            <i class="bi bi-eye-fill"></i> Details
                                         </a>
-                                        <?php /* Optional: Reorder button? */ ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
-                             <tr><td colspan="6" class="text-center text-muted" style="font-style: italic;">You have no past orders (Delivered or Cancelled).</td></tr>
+                             <tr>
+                                 <td class="text-center text-muted" style="font-style: italic;">You have no past orders (Delivered or Cancelled).</td>
+                                 <td></td> <td></td> <td></td> <td></td> <td></td> </tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
