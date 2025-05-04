@@ -149,59 +149,7 @@ try {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <style>
-        html, body {
-            height: 100%; /* Needed for potential vertical centering if content is short */
-        }
-        body {
-            background-color: #f0f2f5;
-            padding-top: 2rem; /* Add some padding at the top */
-            padding-bottom: 4rem; /* Add padding at the bottom */
-        }
-        .signup-card {
-            max-width: 720px; /* Wider card for more fields */
-            margin-top: 2rem;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            border: none;
-            border-radius: 0.5rem;
-            margin-left: auto;
-            margin-right: auto;
-        }
-        .card-header {
-             background-color: #2e2e2e; /* Bootstrap success green */
-             color: white;
-             text-align: center;
-             padding-top: 1.3rem;
-             padding-bottom: 1.3rem;
-             border-bottom: 0;
-             border-top-left-radius: 0.5rem;
-             border-top-right-radius: 0.5rem;
-        }
-        .card-title i {
-             font-size: 1.8rem;
-             vertical-align: -0.2em;
-             margin-right: 10px;
-         }
-        .form-section-title {
-             margin-top: 1.5rem;
-             margin-bottom: 1rem;
-             font-weight: bold;
-             color: #444;
-             border-bottom: 1px solid #eee;
-             padding-bottom: 0.5rem;
-        }
-        .btn-success { /* Match header */
-             background-color: #343a40;
-             border-color: #343a40;
-             padding-top: 0.75rem;
-             padding-bottom: 0.75rem;
-        }
-        .btn-success:hover {
-            background-color: #23272b;
-             border-color: #1d2124;
-        }
-    </style>
+    <link rel="stylesheet" href="css/signUp.css">
 </head>
 <body class="bg-body-tertiary">
 

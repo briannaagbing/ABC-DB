@@ -118,46 +118,7 @@ if (!$isLockedOut) { // Only proceed if not locked out
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <style>
-        /* Ensure html/body have height */
-        html, body {
-            height: 100%;
-            margin: 0;
-            padding: 0;
-        }
-        /* Minimal custom styles */
-        body {
-            background-color: #f0f2f5; /* Lighter background */
-        }
-        .login-card {
-            max-width: 450px; /* Max width for the card */
-            /* REMOVED margin-top: 5vh; */
-             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-            border-radius: 0.5rem;
-            margin: 0 auto; /* Center horizontally */
-        }
-         .card-header {
-             background-color: #2e2e2e;
-             color: white;
-             text-align: center;
-             padding-top: 1.2rem;
-             padding-bottom: 1.2rem;
-             border-bottom: 0;
-         }
-         .card-title i {
-             font-size: 1.8rem;
-             vertical-align: middle;
-             margin-right: 10px;
-         }
-          .btn-primary {
-            background-color: #343a40; /* Dark button */
-            border-color: #343a40;
-          }
-          .btn-primary:hover {
-            background-color: #23272b;
-             border-color: #1d2124;
-          }
-    </style>
+    <link rel="stylesheet" href="css/signIn.css">
 </head>
 <body class="d-flex align-items-center min-vh-100 py-4 bg-body-tertiary">
 

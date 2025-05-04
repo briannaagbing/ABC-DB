@@ -71,77 +71,7 @@ if ($pdo && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_messag
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <style>
-        /* --- Base Layout Styles (Consistent User Layout) --- */
-        html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
-        html { box-sizing: border-box; }
-        *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
-        header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
-        .header-left { min-width: 50px; /* Keep empty for layout */ }
-        .header-right { display: flex; align-items: center; gap: 10px; }
-        /* Removed search bar styles */
-        .nav-button { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
-        .nav-button i { font-size: 1.2em; }
-        .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
-
-        /* Sidenav */
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
-        .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
-        .sidenav .logo { max-width: 70%; height: auto; }
-        .sidenav-links { flex-grow: 1; overflow-y: auto; }
-        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
-        .sidenav a span{ display: inline-block; line-height: 1.3; }
-        .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
-        .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
-        .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
-        /* Added section styles */
-        .sidenav .ask-us-section,
-        .sidenav .about-section,
-        .sidenav .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
-        .sidenav .ask-us-section a,
-        .sidenav .about-section a { color: #adb5bd; }
-        .sidenav .ask-us-section a:hover,
-        .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d; }
-        /* Style active state for Ask Us link */
-        .sidenav .ask-us-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2; font-weight: bold; }
-        /* Style active state for About link */
-        .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2; font-weight: bold; }
-        .sidenav .logout-section a { color: #ffc107; }
-        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
-
-        /* Footer (like userAcc - with margin) */
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
-
-        /* Main Content Area */
-        .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
-        .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
-
-        /* --- Specific Contact Page Styles --- */
-        .contact-form-container { max-width: 700px; margin: 2rem auto; background-color: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .form-label { font-weight: 600; color: #495057; }
-        .form-control:disabled, .form-control[readonly] { background-color: #e9ecef; opacity: 1; }
-        textarea.form-control { min-height: 150px; }
-        .btn-submit { background-color: #2e2e2e; color: white; padding: 10px 25px; }
-        .btn-submit:hover { background-color: #1a1a1a; }
-        .alert { margin-top: 1.5rem; }
-
-        /* --- Responsive Styles (Consistent) --- */
-         @media (max-width: 992px) {
-             .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav .about-section span { display: none; } .sidenav .ask-us-section span { display: none; }
-             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
-             .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
-             footer { margin-left: 60px; width: calc(100% - 60px); }
-         }
-         @media (max-width: 768px) {
-             body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
-             .sidenav { display: none; }
-             .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; }
-             footer { margin-left: 0; width: 100%; }
-             .contact-form-container { max-width: 100%; padding: 20px; }
-         }
-         @media (max-width: 480px) { .main h2 { font-size: 1.4em; } }
-    </style>
+    <link rel="stylesheet" href="css/contact.css">
     </head>
 <body>
 

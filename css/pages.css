@@ -1,134 +1,84 @@
-/* --- General, Header, Sidenav, Footer Styles (Keep as before) --- */
+
+        /* --- Base Styles --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
-        body { display: flex; flex-direction: column; min-height: 100vh; }
-        header { background-color: #2e2e2e; color: white; padding: 15px 20px; position: sticky; top: 0; width: 100%; z-index: 1000; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; }
-        .header-left { } .header-right { display: flex; align-items: center; gap: 15px; }
-        header input[type="text"] { padding: 8px 12px; border: 1px solid #555; border-radius: 5px; font-size: 14px; width: 200px; background-color: #444; color: white; }
+        html { box-sizing: border-box; } *, *:before, *:after { box-sizing: inherit; } body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; }
+        header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1001; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
+        .header-left { min-width: 50px; } /* Adjusted */
+        .header-left span { font-weight: bold; font-size: 1.1em; vertical-align: middle; } /* Style for Greeting */
+        .header-right { display: flex; align-items: center; gap: 10px; /* Adjusted gap */ }
+        header input[type="text"] { padding: 8px 12px; border: 1px solid #555; border-radius: 5px; font-size: 14px; width: 180px; /* Adjusted width */ background-color: #444; color: white; }
         header input[type="text"]:focus { border-color: #eee; outline: none; background-color: #555; }
-        .cartButton, .accButton { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
-        .cartButton i, .accButton i { font-size: 1.2em; } .cartButton:hover, .accButton:hover { background-color: rgba(255, 255, 255, 0.1); } .cartButton:active, .accButton:active { background-color: rgba(255, 255, 255, 0.2); transform: scale(0.98); }
-        .sidenav { position: fixed; top: 0; left: 0; height: 100%; width: 180px; background-color: #2e2e2e; padding-top: 20px; overflow-y: auto; overflow-x: hidden; z-index: 1999; border-right: 1px solid #444; } .sidenav .logo-container { padding: 10px 15px 20px 15px; text-align: center; } .sidenav .logo { max-width: 80%; height: auto; } .sidenav a { padding: 12px 15px; text-decoration: none; font-size: 16px; color: white; display: block; transition: background-color 0.2s ease, transform 0.2s ease; } .sidenav a:hover { background-color: rgba(255, 255, 255, 0.14); transform: translateX(5px); } .sidenav a.active { background-color: rgba(255, 255, 255, 0.2); font-weight: bold; }
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; width: 100%; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; }
-
-        /* --- Main Content & Card Grid --- */
-        .main { margin-left: 180px; padding: 30px 20px 60px 20px; box-sizing: border-box; flex: 1; margin-top: 60px; /* Adjust if header height changes */ }
-        .main h1 { margin-bottom: 25px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; }
-
-        .container {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-            gap: 25px;
+        .nav-button { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
+        .nav-button i { font-size: 1.2em; } .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        .sidenav .logo-container { padding: 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
+        .sidenav .logo { max-width: 70%; height: auto; } .sidenav-links { flex-grow: 1; overflow-y: auto; }
+        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
+        .sidenav a span{ display: inline-block; line-height: 1.3; } .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
+        .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; } .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
+        .sidenav .about-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* More space */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
         }
-
-        .card {
-            border: 1px solid #ddd;
-            background-color: #fff;
-            padding: 15px;
-            border-radius: 8px;
-            box-sizing: border-box;
-            cursor: pointer;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-            display: flex; /* Use flexbox for layout */
-            flex-direction: column; /* Stack vertically */
-            overflow: hidden; /* Prevent content spillover */
+        .sidenav .about-section a {
+             color: #adb5bd; /* Lighter grey color */
         }
-        .card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
-        }
-
-        .card img {
-        object-fit: contain;
-        object-position: center;
-        }
-
-         .card h3 {
-            font-size: 1.1em;
-            margin-bottom: 8px;
-            color: #333;
-            /* Handle long text */
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-height: 1.2em; /* Ensure min height */
+         .sidenav .about-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
          }
-
-        .price {
-            font-weight: bold;
-            color: #d9534f;
-            font-size: 1.1em;
-            margin-bottom: 12px;
+        .sidenav .ask-us-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* Space after category links */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
+        }
+        .sidenav .ask-us-section a {
+             color: #adb5bd; /* Same style as About */
+        }
+         .sidenav .ask-us-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
          }
-
-        .add-to-cart {
-            background-color: #2e2e2e; color: #fff; border: none; padding: 10px 15px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.3s ease, transform 0.2s ease; width: 100%;
-            margin-top: auto; /* Push to bottom */
+        .sidenav .about-section {
+            padding-top: 10px; /* Space above */
+            margin-top: 10px; /* More space */
+            border-top: 1px solid #444; /* Separator */
+            flex-shrink: 0;
         }
-        .add-to-cart:hover { background-color: #475243; transform: scale(1.03); }
-        .add-to-cart:active { background-color: #1a1a1a; transform: scale(0.98); }
-
-
-        /* --- Modal Styles --- */
-        #modal {
-            display: none; /* Default: hidden. JS sets to 'flex' */
-            position: fixed;
-            z-index: 9999; /* Increased z-index */
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.75); /* Slightly darker */
-
-            /* Flexbox Centering (CRITICAL) */
-            justify-content: center; /* Horizontal Center */
-            align-items: center;    /* Vertical Center */
-            /* Centering depends on parent (this element) having display: flex */
-
-            overflow: hidden; /* Prevent body scroll when modal is open */
-            opacity: 1; /* Explicitly ensure it's not transparent */
-            visibility: visible; /* Explicitly ensure it's visible */
-            transition: opacity 0.2s ease; /* Optional: fade effect */
+        .sidenav .about-section a {
+             color: #adb5bd; /* Lighter grey color */
         }
-
-        #modal-content {
-            background-color: #fff;
-            width: 90%;
-            max-width: 650px;
-            max-height: 85vh;
-            overflow-y: auto; /* Enable scroll *within* the content box */
-            overflow-x: hidden;
-            border-radius: 10px;
-            padding: 25px;
-            position: relative; /* Needed for absolute positioning of close button */
-            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-            display: flex;
-            flex-direction: column;
-
-             /* Scrollbar Styling */
-            scrollbar-width: thin; scrollbar-color: #555 #e0e0e0;
-             /* Explicit visibility/opacity/transform defaults */
-             opacity: 1;
-             visibility: visible;
-             transform: none; /* Reset any potential transforms */
-        }
-        #modal-content::-webkit-scrollbar { width: 8px; }
-        #modal-content::-webkit-scrollbar-thumb { background-color: #555; border-radius: 4px; }
-        #modal-content::-webkit-scrollbar-track { background-color: #f0f0f0; }
-
-        #closeModal { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; color: #888; cursor: pointer; line-height: 1; transition: color 0.2s ease; background: none; border: none; padding: 0;}
-        #closeModal:hover { color: #333; }
-
-        #carouselImage { width: 100%; max-height: 350px; object-fit: contain; display: block; margin: 0 auto 15px auto; border-radius: 5px; border: 1px solid #eee; }
-        #carousel-controls { display: flex; justify-content: space-between; margin-bottom: 20px; }
-        #carousel-controls button { padding: 8px 20px; font-size: 14px; cursor: pointer; border: none; background-color: #eee; color: #333; border-radius: 5px; transition: background-color 0.2s ease; }
-        #carousel-controls button:hover { background-color: #ddd; }
-        #modal-details { margin-top: 15px; text-align: left; border-top: 1px solid #eee; padding-top: 15px; }
-        #modal-details p { margin-bottom: 10px; line-height: 1.5; } #modal-details strong { color: #555; }
-        #modalPrice { font-weight: bold; color: #d9534f; font-size: 1.2em; } #modalDimension, #modalFeatures { color: #444; }
-        #modalAddToCart { padding: 12px 20px; margin-top: 20px; background-color: #2e2e2e; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background-color 0.2s, transform 0.1s; font-size: 16px; font-weight: bold; width: 100%; }
-        #modalAddToCart:hover { background-color: #475243; } #modalAddToCart:active { transform: scale(0.98); }
-
-
-        /* --- Responsive Styles (Keep as before) --- */
-         @media (max-width: 768px) { .sidenav { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid #444; display: flex; overflow-x: auto; padding-top: 0; } .sidenav .logo-container { display: none; } .sidenav a { padding: 10px 12px; white-space: nowrap; border-right: 1px solid #444; } .sidenav a:last-child { border-right: none; } .sidenav a:hover { transform: none; } .main { margin-left: 0; padding: 20px 15px 40px 15px; margin-top: 0; } header { padding: 10px 15px; flex-direction: column; align-items: stretch; position: static; } .header-right { margin-top: 10px; justify-content: space-between; width: 100%; } header input[type="text"] { width: auto; flex-grow: 1; margin-right: 10px; } .cartButton, .accButton { padding: 8px 10px; } .container { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } .card img { height: 150px; } #modal-content { width: 95%; max-height: 90vh; padding: 15px; } #carouselImage { max-height: 250px; } }
-         @media (max-width: 480px) { .container { grid-template-columns: 1fr; } .card img { height: 180px; } header input[type="text"] { font-size: 13px; } .cartButton, .accButton { font-size: 14px; } .cartButton i, .accButton i { font-size: 1.1em; } #modal-content { padding: 10px; } #closeModal { font-size: 24px; top: 5px; right: 10px; } #carousel-controls button { padding: 6px 15px; font-size: 13px;} #modalAddToCart { padding: 10px 15px; font-size: 15px; } }
+         .sidenav .about-section a:hover {
+             color: #fff;
+             background-color: rgba(255, 255, 255, 0.05);
+             border-left-color: #6c757d;
+         }
+        .sidenav .logout-section { /* No margin-top needed now */ padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+        .sidenav .logout-section a { color: #ffc107; }
+        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
+        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
+        .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
+        .main h1 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
+        .container { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 25px; }
+        .card { border: 1px solid #ddd; background-color: #fff; padding: 15px; border-radius: 8px; box-sizing: border-box; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; display: flex; flex-direction: column; overflow: hidden; }
+        .card:hover { transform: translateY(-5px); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1); }
+        .card img { object-fit: contain; object-position: center; height: 200px; width: 100%; margin-bottom: 10px; }
+        .card h3 { font-size: 1.1em; margin-bottom: 8px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.2em; }
+        .price { font-weight: bold; color: #d9534f; font-size: 1.1em; margin-bottom: 5px; }
+        .stock-info { font-size: 0.85em; margin-bottom: 10px; height: 1.2em; }
+        .add-to-cart { background-color: #2e2e2e; color: #fff; border: none; padding: 10px 15px; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.3s ease, transform 0.2s ease; width: 100%; margin-top: auto; }
+        .add-to-cart:hover { background-color: #475243; transform: scale(1.03); } .add-to-cart:active { background-color: #1a1a1a; transform: scale(0.98); } .add-to-cart.btn-secondary { background-color: #6c757d; cursor: not-allowed; }
+        #modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.75); justify-content: center; align-items: center; overflow: hidden; }
+        #modal-content { background-color: #fff; width: 90%; max-width: 650px; max-height: 85vh; overflow-y: auto; overflow-x: hidden; border-radius: 10px; padding: 25px; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.3); display: flex; flex-direction: column; scrollbar-width: thin; scrollbar-color: #555 #e0e0e0; }
+        #modal-content::-webkit-scrollbar { width: 8px; } #modal-content::-webkit-scrollbar-thumb { background-color: #555; border-radius: 4px; } #modal-content::-webkit-scrollbar-track { background-color: #f0f0f0; }
+        #closeModal { position: absolute; top: 10px; right: 15px; font-size: 28px; font-weight: bold; color: #888; cursor: pointer; line-height: 1; transition: color 0.2s ease; background: none; border: none; padding: 0; }
+        #closeModal:hover { color: #333; } #carouselImage { width: 100%; max-height: 350px; object-fit: contain; display: block; margin: 0 auto 15px auto; border-radius: 5px; border: 1px solid #eee; } #carousel-controls { display: flex; justify-content: space-between; margin-bottom: 20px; } #carousel-controls button { padding: 8px 20px; font-size: 14px; cursor: pointer; border: none; background-color: #eee; color: #333; border-radius: 5px; transition: background-color 0.2s ease; } #carousel-controls button:hover { background-color: #ddd; } #modal-details { margin-top: 15px; text-align: left; border-top: 1px solid #eee; padding-top: 15px; } #modal-details h4 { margin-top: 0; } #modal-details p { margin-bottom: 10px; line-height: 1.5; } #modal-details strong { color: #555; } #modalPrice { font-weight: bold; color: #d9534f; font-size: 1.2em; } #modalDimension, #modalFeatures { color: #444; } #modalAddToCart { padding: 12px 20px; margin-top: 20px; background-color: #2e2e2e; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background-color 0.2s, transform 0.1s; font-size: 16px; font-weight: bold; width: 100%; } #modalAddToCart:hover { background-color: #475243; } #modalAddToCart:active { transform: scale(0.98); } #modalAddToCart:disabled { background-color: #aaa; cursor: not-allowed; } .alert { margin-bottom: 20px; }
+        /* Responsive Styles */
+        @media (max-width: 992px) { .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav .about-section span { display: none; } /* Hide About text too */ .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; } .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } footer { margin-left: 60px; width: calc(100% - 60px); } }
+        @media (max-width: 768px) { body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;} header input[type="text"] { width: auto; flex-grow: 1; margin-right: 10px; } .nav-button { padding: 8px 10px; } .sidenav { display: none; } .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h1 { font-size: 1.6em; } .container { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; } .card img { height: 150px; } #modal-content { width: 95%; max-height: 90vh; padding: 15px; } #carouselImage { max-height: 250px; } footer { margin-left: 0; width: 100%; } }
+        @media (max-width: 480px) { .main h1 { font-size: 1.4em; } header input[type="text"] { font-size: 13px; } .nav-button { font-size: 14px; } .nav-button i { font-size: 1.1em; } .container { grid-template-columns: 1fr; } .card img { height: 180px; } #modal-content { padding: 10px; } #closeModal { font-size: 24px; top: 5px; right: 10px; } #carousel-controls button { padding: 6px 15px; font-size: 13px;} #modalAddToCart { padding: 10px 15px; font-size: 15px; } }
