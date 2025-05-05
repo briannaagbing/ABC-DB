@@ -1,110 +1,137 @@
 <?php
+// ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
+// error_reporting(E_ALL);
+// ini_set('display_errors', 1);
+// ***************************************************************
+
 session_start();
 
 // --- Configuration ---
 $host = "localhost";
-$db = "ABC_DB";
-$user = "root";
-$pass = "";
+$db = "ABC_DB"; // Your database name
+$user = "root"; // Your database username
+$pass = "";     // Your database password
 $error = null; // Initialize error variable
-$lockoutDuration = 600; // 10 minutes lockout
-$maxLoginAttempts = 10; // Allow 10 attempts
+$lockoutDuration = 600; // 10 minutes lockout (600 seconds)
+$maxLoginAttempts = 10; // Allow 10 attempts before lockout
 
 // --- Login Attempt / Lockout Handling ---
+// Initialize session variables if they don't exist
 $_SESSION['login_attempts'] = $_SESSION['login_attempts'] ?? 0;
 $_SESSION['lockout_time'] = $_SESSION['lockout_time'] ?? null;
 
 $isLockedOut = false;
-if ($_SESSION['login_attempts'] >= $maxLoginAttempts) {
-    if ($_SESSION['lockout_time'] === null) {
-        // Start lockout if just reached limit
-        $_SESSION['lockout_time'] = time();
-    }
+// Check if currently locked out
+if ($_SESSION['lockout_time'] !== null) {
     $elapsed = time() - $_SESSION['lockout_time'];
     if ($elapsed < $lockoutDuration) {
         $remaining = $lockoutDuration - $elapsed;
         $error = "Too many failed login attempts. Please try again in " . ceil($remaining / 60) . " minute(s).";
         $isLockedOut = true; // Prevent login attempt below
     } else {
-        // Lockout expired, reset
+        // Lockout expired, reset counters
         $_SESSION['login_attempts'] = 0;
         $_SESSION['lockout_time'] = null;
     }
 }
+// Also check if attempts limit was just reached (edge case for immediate lockout message)
+elseif ($_SESSION['login_attempts'] >= $maxLoginAttempts) {
+     $_SESSION['lockout_time'] = time(); // Start lockout now
+     $error = "Too many failed login attempts. Please try again in " . ceil($lockoutDuration / 60) . " minute(s).";
+     $isLockedOut = true;
+}
+
 
 // --- Database Connection and Login Logic ---
 if (!$isLockedOut) { // Only proceed if not locked out
     try {
-        $pdo = new PDO("mysql:host=$host;dbname=$db;charset=utf8mb4", $user, $pass);
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        // Establish PDO connection
+        $dsn = "mysql:host=$host;dbname=$db;charset=utf8mb4";
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES   => false,
+        ];
+        $pdo = new PDO($dsn, $user, $pass, $options);
 
+        // Process form submission
         if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $username_input = trim($_POST['username'] ?? '');
-            $raw_password = $_POST['password'] ?? ''; // Get raw password
+            $raw_password = $_POST['password'] ?? ''; // Get raw password from form
 
             if (empty($username_input) || empty($raw_password)) {
                  $error = "Username and password are required.";
             } else {
-                // Check AdminTable first
-                $stmt = $pdo->prepare("SELECT Admin_ID, Admin_username, Admin_password_hash FROM AdminTable WHERE Admin_username = ?");
-                $stmt->execute([$username_input]);
-                $admin = $stmt->fetch();
+                // --- SINGLE QUERY to Users table ---
+                // Fetch user details including the password hash and type ID
+                // Also check if the account is active
+                $stmt = $pdo->prepare("SELECT UserID, Username, Password_hash, UserTypeID
+                                       FROM Users
+                                       WHERE Username = :username AND IsActive = TRUE");
+                $stmt->bindParam(':username', $username_input, PDO::PARAM_STR);
+                $stmt->execute();
+                $user = $stmt->fetch(); // Fetch potential user (could be admin or customer)
 
-                if ($admin) {
-                    // Verify HASHED admin password
-                    if (password_verify($raw_password, $admin['Admin_password_hash'])) {
-                        // Admin Login Successful
-                        session_regenerate_id(true); // Prevent session fixation
-                        $_SESSION['admin_id'] = $admin['Admin_ID'];
-                        $_SESSION['admin_username'] = $admin['Admin_username'];
-                        $_SESSION['login_attempts'] = 0; // Reset attempts on success
+                $loginSuccess = false; // Flag to track successful login
+
+                if ($user) {
+                    // --- User found, verify password ---
+                    // Use password_verify with the raw password and the stored hash
+                    if (password_verify($raw_password, $user['Password_hash'])) {
+                        // --- Password Matches! ---
+                        $loginSuccess = true;
+
+                        // Reset lockout attempts on successful login
+                        $_SESSION['login_attempts'] = 0;
                         $_SESSION['lockout_time'] = null;
-                        header("Location: adminHome.php"); // Redirect to admin dashboard
-                        exit();
-                    } else {
-                        $error = "Incorrect username or password."; // Generic error for admins
-                    }
-                } else {
-                    // Check UserTable if not an admin
-                    $stmt = $pdo->prepare("SELECT User_ID, Username, Password AS Password_hash FROM UserTable WHERE Username = ?"); // Assuming 'Password' column stores the hash
-                    $stmt->execute([$username_input]);
-                    $user = $stmt->fetch();
 
-                    if ($user) {
-                        // Verify HASHED user password
-                        if (password_verify($raw_password, $user['Password_hash'])) {
-                             // User Login Successful
-                             session_regenerate_id(true);
-                            $_SESSION['user_id'] = $user['User_ID'];
-                            $_SESSION['username'] = $user['Username'];
-                            $_SESSION['login_attempts'] = 0; // Reset attempts on success
-                            $_SESSION['lockout_time'] = null;
-                            header("Location: page1.php"); // Redirect to user page (e.g., page1)
+                        // Regenerate session ID for security (prevents session fixation)
+                        session_regenerate_id(true);
+
+                        // Store common user info in session using consistent keys
+                        $_SESSION['user_id'] = $user['UserID'];
+                        $_SESSION['username'] = $user['Username'];
+                        $_SESSION['user_type_id'] = $user['UserTypeID']; // Store the type ID
+
+                        // --- Redirect based on UserTypeID ---
+                        // IMPORTANT: Verify these UserTypeIDs match your UserTypes table setup
+                        $adminTypeId = 1; // Assume 1 is Admin
+                        // $customerTypeId = 2; // Assume 2 is Customer (if needed for specific checks)
+
+                        if ($user['UserTypeID'] == $adminTypeId) {
+                            // Redirect Admins
+                            header("Location: adminHome.php");
                             exit();
                         } else {
-                            $error = "Incorrect username or password."; // Generic error
+                            // Redirect Customers (or other non-admin types)
+                            header("Location: page1.php"); // Or Home2.php, or specific dashboard
+                            exit();
                         }
-                    } else {
-                        $error = "Incorrect username or password."; // Generic error
                     }
                 }
 
-                // If login failed (either type)
-                if (isset($error)) {
-                     $_SESSION['login_attempts']++;
-                     // Start lockout immediately if max attempts reached
+                // --- Login Failed ---
+                // (Handles both user not found and incorrect password scenarios)
+                if (!$loginSuccess) {
+                    $error = "Incorrect username or password."; // Keep error message generic
+                    $_SESSION['login_attempts']++; // Increment failed attempts
+
+                    // Check if lockout should start now
                     if ($_SESSION['login_attempts'] >= $maxLoginAttempts) {
-                         $_SESSION['lockout_time'] = time();
-                         $remaining = $lockoutDuration;
+                         $_SESSION['lockout_time'] = time(); // Start lockout timer
+                         $remaining = $lockoutDuration; // Lockout starts now
+                         // Update error message to reflect lockout starting
                          $error = "Too many failed login attempts. Please try again in " . ceil($remaining / 60) . " minute(s).";
+                         $isLockedOut = true; // Set lockout state for immediate feedback on the form button
                      }
                 }
-            }
-        }
+            } // End check for empty username/password
+        } // End check for POST request
     } catch (PDOException $e) {
-        error_log("Sign In DB Error: " . $e->getMessage()); // Log actual error
-        $error = "An error occurred. Please try again later."; // User-friendly error
+        error_log("Sign In DB Error: " . $e->getMessage()); // Log detailed error for server admin
+        $error = "An error occurred during login. Please try again later."; // Generic error for user
+    } finally {
+        $pdo = null; // Close connection
     }
 } // End if !$isLockedOut
 
@@ -115,20 +142,16 @@ if (!$isLockedOut) { // Only proceed if not locked out
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sign In - ABC|DB</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link rel="stylesheet" href="css/signIn.css">
-</head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"> <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"> <link rel="icon" type="image/png" href="pics/whitelogo.png">
+    <link rel="stylesheet" href="css/signIn.css"> </head>
 <body class="d-flex align-items-center min-vh-100 py-4 bg-body-tertiary">
 
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-md-7 col-lg-6 col-xl-5">
 
-                 <div class="text-center mb-4"> 
-                    <a href="Home2.php">
-                        <img src="pics/darkgraylogo.png" alt="ABC|DB Logo" width="72">
+                 <div class="text-center mb-4">
+                    <a href="Home2.php"> <img src="pics/darkgraylogo.png" alt="ABC|DB Logo" width="72">
                     </a>
                  </div>
 
@@ -140,14 +163,14 @@ if (!$isLockedOut) { // Only proceed if not locked out
 
                         <?php if (!empty($error)): ?>
                             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                                <?= htmlspecialchars($error) ?>
+                                <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                             </div>
                         <?php endif; ?>
 
                         <form method="POST" action="signIn.php" novalidate>
                             <div class="form-floating mb-3">
-                                <input type="text" class="form-control" id="username" name="username" placeholder="Username" required value="<?= htmlspecialchars($_POST['username'] ?? '') ?>">
+                                <input type="text" class="form-control" id="username" name="username" placeholder="Username" required value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                 <label for="username">Username</label>
                             </div>
 
@@ -166,16 +189,8 @@ if (!$isLockedOut) { // Only proceed if not locked out
                         <div class="text-center">
                             <p class="mb-1">Don't have an account yet?</p>
                             <a href="signUp.php" class="btn btn-outline-secondary btn-sm">Sign Up Now</a>
-                             | <a href="Home2.php" class="btn btn-link btn-sm">Back to Home</a>
-                        </div>
+                             | <a href="Home2.php" class="btn btn-link btn-sm">Back to Home</a> </div>
 
-                    </div>
-                </div>
-                 <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?php echo date("Y"); ?> ABC|DB</p>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
+                    </div> </div> <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?= date("Y"); ?> ABC|DB</p>
+            </div> </div> </div> <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script> </body>
 </html>
