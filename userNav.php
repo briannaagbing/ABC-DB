@@ -37,6 +37,11 @@ $pageTitle = $pageTitle ?? 'ABC|DB';
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="css/pages.css">
+    <link rel="stylesheet" href="css/userOrders.css">
+    <link rel="stylesheet" href="css/contact.css">
+    <link rel="stylesheet" href="css/userCart.css"> 
+    <link rel="stylesheet" href="css/checkout.css">
+    <link rel="stylesheet" href="css/userOrderDetails.css">
     <style>
         /* Example CSS to make header-right items align nicely */
         .header-right {

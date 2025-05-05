@@ -1,16 +1,43 @@
 <?php
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
-// error_reporting(E_ALL);
-// ini_set('display_errors', 1);
+// error_reporting(E_ALL); // Keep commented out for production
+// ini_set('display_errors', 1); // Keep commented out for production
 // ***************************************************************
 
 session_start();
 
-// 1. Check Admin Authentication
-if (!isset($_SESSION['admin_id'])) {
-    header("Location: signIn.php"); // Adjust to your admin login page
-    exit();
+// 1. Check Admin Authentication & Authorization
+// =============================================
+$isAdmin = false;
+$adminTypeId = 1; // Define the Admin UserTypeID
+
+if (isset($_SESSION['user_id']) && isset($_SESSION['user_type_id'])) {
+    if ($_SESSION['user_type_id'] == $adminTypeId) {
+        $isAdmin = true;
+    }
 }
+
+if (!$isAdmin) {
+    // For AJAX requests (none expected here, but good practice)
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        $message = isset($_SESSION['user_id']) ? 'Access denied. Admin privileges required.' : 'Authentication required.';
+        echo json_encode(['success' => false, 'message' => $message]);
+        exit;
+    } else {
+        // Standard browser request
+        if (isset($_SESSION['user_id'])) {
+            die("<!DOCTYPE html><html><head><title>Access Denied</title><link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='p-5'><div class='alert alert-danger'><h2>Access Denied</h2><p>You do not have permission to access this administrative page.</p><a href='page1.php' class='btn btn-primary'>Go to Homepage</a></div></body></html>");
+        } else {
+            header("Location: signIn.php");
+            exit();
+        }
+    }
+}
+// --- If execution continues, the user IS an authenticated Admin ---
+// =============================================
+
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
@@ -43,10 +70,11 @@ try {
     ]);
 
     // --- Fetch Purchase Order Header ---
-    $sqlPO = "SELECT po.*, s.SupplierName, ad.Admin_username as PlacedByAdmin
+    // *** UPDATED: Join Users table on PerformedByUserID ***
+    $sqlPO = "SELECT po.*, s.SupplierName, performed_by.Username as PlacedByUsername
               FROM PurchaseOrders po
-              JOIN Suppliers s ON po.SupplierID = s.SupplierID -- Use Suppliers or SupplierTable
-              JOIN AdminTable ad ON po.AdminID = ad.Admin_ID
+              LEFT JOIN Suppliers s ON po.SupplierID = s.SupplierID -- Use LEFT JOIN in case supplier deleted
+              LEFT JOIN Users performed_by ON po.PerformedByUserID = performed_by.UserID -- Use LEFT JOIN as PerformedByUserID can be NULL
               WHERE po.PurchaseOrderID = ?";
     $stmtPO = $pdo->prepare($sqlPO);
     $stmtPO->execute([$po_id]);
@@ -61,9 +89,11 @@ try {
     $pageTitle = "Details for Purchase Order #" . htmlspecialchars($purchaseOrder['PurchaseOrderID']); // Update title
 
     // --- Fetch Purchase Order Items ---
-    $sqlItems = "SELECT poi.*, p.Product_name
+    // *** UPDATED: Select using correct column names ***
+    $sqlItems = "SELECT poi.POItemID, poi.ProductID, poi.QuantityOrdered, poi.CostPerItem, poi.QuantityReceived, poi.LineCost,
+                        p.Product_name
                  FROM PurchaseOrderItems poi
-                 JOIN ProductTable p ON poi.ProductID = p.Product_ID
+                 LEFT JOIN ProductTable p ON poi.ProductID = p.Product_ID -- Use LEFT JOIN in case product deleted
                  WHERE poi.PurchaseOrderID = ?
                  ORDER BY p.Product_name ASC";
     $stmtItems = $pdo->prepare($sqlItems);
@@ -74,9 +104,9 @@ try {
 } catch (PDOException $e) {
     $dbError = "Database Connection or Query Failed: " . $e->getMessage();
     error_log("View PO Page DB Error (PO ID: $po_id): " . $e->getMessage());
-    // Allow page load but show error
     $purchaseOrder = null; // Ensure PO data is cleared on error
     $poItems = [];
+    $pdo = null; // Ensure PDO is null
 }
 
 // --- Define Admin Links & Current Page Info ---
@@ -85,14 +115,13 @@ $admin_links = [
     "Users" => "adminUser.php",
     "Products" => "adminProduct.php",
     "Orders" => "adminOrders.php",
-    "Purchasing" => "adminPurchaseOrder.php", // Added
-    "Suppliers" => "adminSuppliers.php",         // Added
+    "Purchasing" => "adminPurchaseOrder.php", // This page's parent
+    "Suppliers" => "adminSuppliers.php",
     "Messages" => "adminMessages.php",
     "Reports" => "adminReports.php"
 ];
-// Keep 'Purchase Orders' active in the sidenav
-$currentPage = "adminPurchaseOrder.php";
-$admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
+$currentPage = "adminPurchaseOrder.php"; // Highlight the parent PO link
+$admin_username = htmlspecialchars($_SESSION['username'] ?? 'Admin', ENT_QUOTES, 'UTF-8'); // Use username from session
 
 ?>
 <!DOCTYPE html>
@@ -100,16 +129,15 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $pageTitle ?> - Admin ABC|DB</title>
-    <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <title><?= htmlspecialchars($pageTitle) ?> - Admin ABC|DB</title>
+    <link rel="icon" type="image/png" href="pics/whitelogo.png"> <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
-        /* --- Base Admin Layout Styles (Copied from adminProduct.php) --- */
+        /* --- Base Admin Layout Styles (Keep consistent) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Padding for fixed header */
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1030; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
         .header-left { font-weight: bold; font-size: 1.2em; }
         .header-right { display: flex; align-items: center; gap: 15px; }
@@ -130,15 +158,20 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
         footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; transition: margin-left 0.3s ease, width 0.3s ease; }
         /* --- Specific Styles --- */
-        .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }
-        .card-header { font-weight: bold; }
-        .table-container { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); overflow-x: auto; }
-        .table th, .table td { vertical-align: middle; font-size: 0.95em; white-space: nowrap; }
-        .table thead th { background-color: #343a40; color: #fff; }
+        .card { border: 1px solid #dee2e6; box-shadow: 0 1px 3px rgba(0,0,0,0.04); margin-bottom: 1.5rem; }
+        .card-header { font-weight: bold; background-color: #e9ecef; border-bottom: 1px solid #dee2e6;}
+        .table-container { background-color: #fff; padding: 0; border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); overflow-x: auto; }
+        .table th, .table td { vertical-align: middle; font-size: 0.95em; }
+        .table thead th { background-color: #343a40; color: #fff; white-space: nowrap; border-color: #495057;}
+        .table tfoot td { font-weight: bold; background-color: #f8f9fa; }
         .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; margin-right: 5px; margin-bottom: 5px; }
         .alert { margin-bottom: 20px; }
-        .detail-label { font-weight: bold; color: #555; }
-        .detail-value { margin-bottom: 0.5rem; }
+        .detail-label { font-weight: 600; color: #495057; display: inline-block; margin-bottom: 0.2rem;}
+        .detail-value { display: block; margin-bottom: 0.75rem; word-break: break-word;}
+        .breadcrumb { background-color: transparent; padding: 0 0 1rem 0; font-size: 0.9rem; }
+        .breadcrumb-item a { text-decoration: none; }
+        .breadcrumb-item.active { color: #6c757d; }
+
         /* --- Responsive Styles --- */
         @media (max-width: 992px) {
              .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
@@ -164,7 +197,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 <body>
 
 <header>
-    <div class="header-left">ABC|DB Admin</div>
+    <div class="header-left">ABC|DB Admin - PO Details</div>
     <div class="header-right"><span>Logged in as: <?php echo $admin_username; ?></span></div>
 </header>
 
@@ -172,25 +205,20 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
     <div class="sidenav-links">
         <?php
-        // Main Admin Links - Loop using $admin_links and $currentPage defined above
-        if (isset($admin_links) && is_array($admin_links)) {
-            foreach ($admin_links as $name => $link) {
-                $linkFile = basename($link); // Get the filename part of the link
-                $isActive = ($linkFile === $currentPage) ? 'active' : '';
-
-                $icon = ''; // Determine icon based on name
-                if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
-                if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
-                if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
-                if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> '; // Icon for PO
-                if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
-                if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> '; // Icon for Suppliers
-                if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
-                if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
-                echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
-            }
-        } else {
-             echo "<p style='color: #ffc107; padding: 10px;'>Error: Admin links not defined.</p>";
+        // Sidenav Loop - Highlighting 'Purchasing' as the active parent page
+        foreach ($admin_links as $name => $link) {
+            $linkFile = basename($link);
+             $isActive = ($linkFile === $currentPage) ? 'active' : ''; // $currentPage is 'adminPurchaseOrder.php'
+            $icon = '';
+            if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
+            if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
+            if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
+            if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> '; // Active Icon
+            if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> ';
+            if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
+            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
+            if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
+            echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
         }
         ?>
     </div>
@@ -203,12 +231,22 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 </div>
 
 <div class="main">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb bg-light rounded-3 p-2 ps-3 mb-4">
+        <li class="breadcrumb-item"><a href="adminHome.php"><i class="bi bi-house-fill"></i> Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="adminPurchaseOrder.php">Manage Purchase Orders</a></li>
+        <li class="breadcrumb-item active" aria-current="page">
+            <?= htmlspecialchars($pageTitle) ?> </li>
+      </ol>
+    </nav>
 
-    <div style="text-align: center;"><h2><?= $pageTitle ?></h2></div>
+    <div style="text-align: center;"><h2><?= htmlspecialchars($pageTitle) ?></h2></div>
 
-    <div id="messageArea">
-        <?php if (!empty($dbError)): ?><div class='alert alert-danger fw-bold' role='alert'><?= nl2br(htmlspecialchars($dbError)) ?></div><?php endif; ?>
-        <?php // Display flash messages if redirected here ?>
+    <div id="messageArea" class="container" style="max-width: 900px;">
+        <?php if (!empty($dbError)): ?>
+            <div class='alert alert-danger fw-bold' role='alert'><?= nl2br(htmlspecialchars($dbError)) ?></div>
+        <?php endif; ?>
+        <?php // Display flash messages if redirected here (e.g., from parent page) ?>
         <?php if (isset($_SESSION['flash_message'])): ?>
             <div class='alert alert-success alert-dismissible fade show' role='alert'>
                 <?= htmlspecialchars($_SESSION['flash_message']) ?>
@@ -225,80 +263,116 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         <?php endif; ?>
     </div>
 
-    <?php if ($purchaseOrder): // Display details only if PO was found ?>
+    <?php if ($purchaseOrder && !$dbError): // Display details only if PO was found and no critical DB error ?>
         <div class="card mb-4">
-            <div class="card-header">
-                <i class="bi bi-file-earmark-text-fill"></i> Purchase Order Information
+            <div class="card-header bg-secondary text-white">
+                <i class="bi bi-file-earmark-text-fill"></i> Purchase Order Summary
             </div>
-            <div class="card-body">
-                <div class="row">
-                    <div class="col-md-6">
-                        <p><span class="detail-label">Purchase Order ID:</span><br><span class="detail-value"><?= htmlspecialchars($purchaseOrder['PurchaseOrderID']) ?></span></p>
-                        <p><span class="detail-label">Supplier:</span><br><span class="detail-value"><?= htmlspecialchars($purchaseOrder['SupplierName'] ?? 'N/A') ?> (ID: <?= htmlspecialchars($purchaseOrder['SupplierID']) ?>)</span></p>
-                        <p><span class="detail-label">Placed By Admin:</span><br><span class="detail-value"><?= htmlspecialchars($purchaseOrder['PlacedByAdmin'] ?? 'N/A') ?> (ID: <?= htmlspecialchars($purchaseOrder['AdminID']) ?>)</span></p>
+            <div class="card-body p-4">
+                <div class="row gy-3">
+                    <div class="col-md-6 col-lg-4">
+                        <span class="detail-label">Purchase Order ID:</span>
+                        <span class="detail-value"><?= htmlspecialchars($purchaseOrder['PurchaseOrderID']) ?></span>
                     </div>
-                    <div class="col-md-6">
-                        <p><span class="detail-label">Order Date:</span><br><span class="detail-value"><?= htmlspecialchars(date("Y-m-d H:i:s", strtotime($purchaseOrder['OrderDate']))) ?></span></p>
-                        <p><span class="detail-label">Expected Delivery:</span><br><span class="detail-value"><?= !empty($purchaseOrder['ExpectedDeliveryDate']) ? htmlspecialchars(date("Y-m-d", strtotime($purchaseOrder['ExpectedDeliveryDate']))) : 'Not Specified' ?></span></p>
-                        <p><span class="detail-label">Status:</span><br><span class="detail-value fw-bold"><?= htmlspecialchars($purchaseOrder['Status']) ?></span></p>
-                        <p><span class="detail-label">Total Cost:</span><br><span class="detail-value fw-bold">₱<?= htmlspecialchars(number_format($purchaseOrder['TotalCost'] ?? 0.00, 2)) ?></span></p>
+                    <div class="col-md-6 col-lg-4">
+                        <span class="detail-label">Supplier:</span>
+                        <span class="detail-value"><?= htmlspecialchars($purchaseOrder['SupplierName'] ?? 'N/A') ?> (ID: <?= htmlspecialchars($purchaseOrder['SupplierID']) ?>)</span>
                     </div>
+                     <div class="col-md-6 col-lg-4">
+                         <span class="detail-label">Placed By User:</span>
+                        <span class="detail-value">
+                            <?= htmlspecialchars($purchaseOrder['PlacedByUsername'] ?? 'N/A') ?>
+                            (ID: <?= htmlspecialchars($purchaseOrder['PerformedByUserID'] ?? 'N/A') ?>)
+                        </span>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <span class="detail-label">Order Date:</span>
+                        <span class="detail-value"><?= htmlspecialchars(date("M d, Y, h:i A", strtotime($purchaseOrder['OrderDate']))) ?></span>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <span class="detail-label">Expected Delivery:</span>
+                        <span class="detail-value"><?= !empty($purchaseOrder['ExpectedDeliveryDate']) ? htmlspecialchars(date("M d, Y", strtotime($purchaseOrder['ExpectedDeliveryDate']))) : 'Not Specified' ?></span>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <span class="detail-label">Status:</span>
+                        <span class="detail-value fw-bold"><?= htmlspecialchars($purchaseOrder['Status']) ?></span>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                         <span class="detail-label">Total Cost:</span>
+                         <span class="detail-value fs-5 fw-bold text-primary">₱<?= htmlspecialchars(number_format($purchaseOrder['TotalCost'] ?? 0.00, 2)) ?></span>
+                     </div>
                      <?php if (!empty($purchaseOrder['Notes'])): ?>
                         <div class="col-12 mt-2">
-                             <p><span class="detail-label">Notes:</span><br><span class="detail-value"><?= nl2br(htmlspecialchars($purchaseOrder['Notes'])) ?></span></p>
+                             <span class="detail-label">Notes:</span>
+                             <div class="detail-value bg-light p-2 rounded border" style="white-space: pre-wrap;"><?= nl2br(htmlspecialchars($purchaseOrder['Notes'])) ?></div>
                         </div>
                     <?php endif; ?>
                 </div>
                 <div class="mt-3 border-top pt-3 text-end">
-                     <a href="adminPurchaseOrder.php" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back to PO List</a>
+                     <a href="adminPurchaseOrder.php" class="btn btn-outline-secondary"><i class="bi bi-arrow-left-circle"></i> Back to PO List</a>
                      </div>
-            </div>
-        </div>
-
-        <div class="card table-container">
-            <div class="card-header">
+            </div></div><div class="card table-container">
+            <div class="card-header bg-light">
                 <i class="bi bi-box-seam-fill"></i> Items Ordered
             </div>
-            <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
-                        <thead class="table-dark">
+            <div class="card-body p-0"> <div class="table-responsive">
+                    <table class="table table-bordered table-hover table-striped mb-0"> <thead class="table-dark">
                             <tr>
+                                <th>Item ID</th>
                                 <th>Product ID</th>
                                 <th>Product Name</th>
-                                <th class="text-end">Quantity Ordered</th>
+                                <th class="text-end">Qty Ordered</th>
                                 <th class="text-end">Cost Per Item</th>
-                                <th class="text-end">Line Total</th>
-                                </tr>
+                                <th class="text-end">Qty Received</th> <th class="text-end">Line Total</th>
+                            </tr>
                         </thead>
                         <tbody>
                             <?php if (!empty($poItems)): ?>
+                                <?php
+                                    $calculatedGrandTotal = 0; // To verify against header total
+                                ?>
                                 <?php foreach ($poItems as $item):
-                                    $lineTotal = ($item['QuantityOrdered'] ?? 0) * ($item['CostPerItem'] ?? 0);
+                                    // Use LineCost from DB if available (it's GENERATED), otherwise calculate
+                                    $lineTotal = $item['LineCost'] ?? (($item['QuantityOrdered'] ?? 0) * ($item['CostPerItem'] ?? 0));
+                                    $calculatedGrandTotal += $lineTotal;
                                 ?>
                                     <tr>
+                                        <td><?= htmlspecialchars($item['POItemID']) ?></td>
                                         <td><?= htmlspecialchars($item['ProductID']) ?></td>
                                         <td><?= htmlspecialchars($item['Product_name'] ?? 'N/A') ?></td>
                                         <td class="text-end"><?= htmlspecialchars($item['QuantityOrdered']) ?></td>
                                         <td class="text-end">₱<?= htmlspecialchars(number_format($item['CostPerItem'], 2)) ?></td>
-                                        <td class="text-end">₱<?= htmlspecialchars(number_format($lineTotal, 2)) ?></td>
-                                        </tr>
+                                        <td class="text-end"><?= htmlspecialchars($item['QuantityReceived'] ?? 0) ?></td> <td class="text-end fw-semibold">₱<?= htmlspecialchars(number_format($lineTotal, 2)) ?></td>
+                                    </tr>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted">No items found for this purchase order.</td>
+                                    <td colspan="7" class="text-center text-muted fst-italic p-3">No items found for this purchase order.</td>
                                 </tr>
                             <?php endif; ?>
                         </tbody>
+                         <?php if (!empty($poItems)): ?>
+                            <tfoot>
+                                <tr class="table-secondary fw-bold fs-5">
+                                    <td colspan="6" class="text-end align-middle">Grand Total:</td>
+                                    <td class="text-end align-middle">₱<?= htmlspecialchars(number_format($calculatedGrandTotal, 2)) ?></td>
+                                </tr>
+                                <?php
+                                    // Optional: Compare calculated total with header total
+                                    if (abs($calculatedGrandTotal - ($purchaseOrder['TotalCost'] ?? 0)) > 0.01): ?>
+                                        <tr>
+                                             <td colspan="7" class="text-center text-warning small fst-italic">
+                                                 Note: Calculated item total (₱<?= number_format($calculatedGrandTotal, 2) ?>) differs slightly from stored PO total (₱<?= number_format($purchaseOrder['TotalCost'] ?? 0, 2) ?>).
+                                             </td>
+                                        </tr>
+                                <?php endif; ?>
+                            </tfoot>
+                         <?php endif; ?>
                     </table>
-                </div>
-            </div>
-        </div>
-
-    <?php elseif (empty($dbError)): // PO not found, but no DB error ?>
-        <div class="alert alert-warning">Purchase Order #<?= htmlspecialchars($po_id) ?> could not be found.</div>
+                </div></div></div><?php elseif (empty($dbError)): // PO not found message (already handled by redirect, but as fallback) ?>
+        <div class="alert alert-warning text-center">Purchase Order #<?= htmlspecialchars($po_id) ?> could not be found.</div>
          <div class="text-center">
-             <a href="adminPurchaseOrder.php" class="btn btn-secondary"><i class="bi bi-arrow-left"></i> Back to PO List</a>
+             <a href="adminPurchaseOrder.php" class="btn btn-secondary"><i class="bi bi-arrow-left-circle"></i> Back to PO List</a>
          </div>
     <?php endif; // End if ($purchaseOrder) ?>
 
@@ -306,22 +380,27 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     <p>&copy; <?php echo date("Y"); ?> ABC|DB. All rights reserved. Admin Panel.</p>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Auto-hide Bootstrap alerts
+    // Auto-hide Bootstrap flash messages after 5 seconds
     (function () {
-        'use strict'
-        const alertList = document.querySelectorAll('.alert-dismissible');
+        'use strict';
+        const alertList = document.querySelectorAll('#messageArea .alert-dismissible');
         alertList.forEach(function (alert) {
             setTimeout(() => {
-                const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
-                if (bsAlert) {
-                    bsAlert.close();
-                }
-            }, 5000); // 5 seconds
+                 if (document.body.contains(alert)) {
+                     bootstrap.Alert.getOrCreateInstance(alert).close();
+                 }
+            }, 5000);
         });
     })();
 </script>
 
 </body>
 </html>
+<?php
+// Close connection if opened
+if ($pdo) {
+    $pdo = null;
+}
+?>

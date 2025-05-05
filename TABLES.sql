@@ -13,6 +13,7 @@ DROP TABLE IF EXISTS PurchaseOrderItems;
 DROP TABLE IF EXISTS PurchaseOrders;
 DROP TABLE IF EXISTS Suppliers;
 DROP TABLE IF EXISTS OrderItems;
+DROP TABLE IF EXISTS OrderTable;
 DROP TABLE IF EXISTS Orders;
 DROP TABLE IF EXISTS CartTable;
 DROP TABLE IF EXISTS AddressTable; -- Depends on UserTable/Users
@@ -256,3 +257,7 @@ SET FOREIGN_KEY_CHECKS=1;
 -- Insert Initial Data (Example: User Types)
 -- ==================================================================
 
+UPDATE ProductTable
+SET StockQuantity = GREATEST(0, StockQuantity - :quantity) -- Subtract quantity, prevent going below 0
+WHERE Product_ID = :productId
+AND StockQuantity >= :quantity -- IMPORTANT CHECK: Only update if current stock is sufficient

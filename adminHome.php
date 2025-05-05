@@ -126,8 +126,7 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 require 'adminNav.php'; // Includes Doctype, Head, Body, Header, Sidenav
 
 ?>
-<link rel="stylesheet" href="css/admin_dashboard.css">
-<style>
+\<style>
     /* OR keep dashboard specific styles inline if preferred */
     .dashboard-content { padding: 20px; background-color: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
     .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; }

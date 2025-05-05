@@ -1,20 +1,42 @@
 <?php
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
-// error_reporting(E_ALL); // Uncomment during development
-// ini_set('display_errors', 1); // Uncomment during development
+// error_reporting(E_ALL); // Keep commented out for production
+// ini_set('display_errors', 1); // Keep commented out for production
 // ***************************************************************
 
 session_start();
 
-// 1. Check Admin Authentication
-if (!isset($_SESSION['admin_id'])) {
-    // For AJAX requests, send JSON error, otherwise redirect
-    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-        http_response_code(401); header('Content-Type: application/json'); echo json_encode(['success' => false, 'message' => 'Authentication required.']); exit;
-    } else {
-        header("Location: signIn.php"); exit();
+// 1. Check Admin Authentication & Authorization
+// =============================================
+$isAdmin = false;
+$adminTypeId = 1; // Define the Admin UserTypeID
+
+if (isset($_SESSION['user_id']) && isset($_SESSION['user_type_id'])) {
+    if ($_SESSION['user_type_id'] == $adminTypeId) {
+        $isAdmin = true;
     }
 }
+
+if (!$isAdmin) {
+    // For AJAX requests
+    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        $message = isset($_SESSION['user_id']) ? 'Access denied. Admin privileges required.' : 'Authentication required.';
+        echo json_encode(['success' => false, 'message' => $message]);
+        exit;
+    } else {
+        // Standard browser request
+        if (isset($_SESSION['user_id'])) {
+            die("<!DOCTYPE html><html><head><title>Access Denied</title><link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='p-5'><div class='alert alert-danger'><h2>Access Denied</h2><p>You do not have permission to access this administrative page.</p><a href='page1.php' class='btn btn-primary'>Go to Homepage</a></div></body></html>"); // Change page1.php if needed
+        } else {
+            header("Location: signIn.php");
+            exit();
+        }
+    }
+}
+// --- If execution continues, the user IS an authenticated Admin ---
+// =============================================
 
 // --- Helper Function for JSON responses ---
 function send_json_response($success, $message, $httpCode = 200, $data = []) {
@@ -37,16 +59,16 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 $formError = '';
 
 // --- Define PO Statuses ---
-$poStatuses = ['Pending', 'Ordered', 'Shipped', 'Received', 'Cancelled']; // All possible statuses for dropdown
-$currentPOStatuses = ['Pending', 'Ordered', 'Shipped']; // Statuses for the 'Current' table
-$historyPOStatuses = ['Received', 'Cancelled'];        // Statuses for the 'History' table
+$poStatuses = ['Pending', 'Ordered', 'Shipped', 'Received', 'Cancelled'];
+$currentPOStatuses = ['Pending', 'Ordered', 'Shipped'];
+$historyPOStatuses = ['Received', 'Cancelled'];
 $stockReceiveStatus = 'Received'; // Status that triggers stock increase
 
 // Initialize data arrays
 $suppliers = [];
 $products = [];
-$currentPurchaseOrders = []; // For Pending, Ordered, Shipped
-$historyPurchaseOrders = []; // For Received, Cancelled
+$currentPurchaseOrders = [];
+$historyPurchaseOrders = [];
 
 try {
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
@@ -58,64 +80,109 @@ try {
 } catch (PDOException $e) {
     $dbError = "Database Connection failed: " . $e->getMessage();
     error_log("Purchase Order Page DB Error: " . $e->getMessage());
-    // Handle AJAX error during DB connection
     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
         send_json_response(false, 'Database connection error.', 500);
     }
-    // Allow regular page load but show error
+    $pdo = null; // Ensure PDO is null
 }
 
 // ==============================================
 // --- PROCESS ACTIONS (Create PO, Update Status) ---
 // ==============================================
+// Proceed only if DB connection was successful
 if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? null;
 
     // --- Handle Create Purchase Order ---
     if ($action === 'create_po') {
-        // (Create PO Logic - Remains the same as previous version)
         $supplierId = filter_input(INPUT_POST, 'supplier_id', FILTER_VALIDATE_INT);
-        $productId = $_POST['product_id'] ?? null;
+        // Note: This simple form assumes one product per PO. Adjust if multiple items needed.
+        $productId = $_POST['product_id'] ?? null; // Product_ID is VARCHAR
         $quantity = filter_input(INPUT_POST, 'quantity', FILTER_VALIDATE_INT);
         $costPerItemInput = $_POST['cost_per_item'] ?? '';
         $expectedDeliveryDate = trim($_POST['expected_delivery_date'] ?? '');
-        $notes = trim($_POST['notes'] ?? '');
-        $currentAdminId = $_SESSION['admin_id'];
+        $notes = trim(filter_input(INPUT_POST, 'notes', FILTER_SANITIZE_STRING));
+        $currentAdminUserId = $_SESSION['user_id']; // Use correct session variable
+
+        // Validation
         if (empty($supplierId)) $formError = 'Please select a supplier.';
         elseif (empty($productId)) $formError = 'Please select a product.';
         elseif ($quantity === false || $quantity < 1) $formError = 'Please enter a valid quantity (1+).';
-        elseif (empty($costPerItemInput) || !is_numeric($costPerItemInput) || $costPerItemInput < 0) $formError = 'Please enter a valid cost per item (0+).';
+        elseif ($costPerItemInput === '' || !is_numeric($costPerItemInput) || $costPerItemInput < 0) $formError = 'Please enter a valid cost per item (0+).'; // Allow 0 cost?
         elseif (!empty($expectedDeliveryDate)) { $d = DateTime::createFromFormat('Y-m-d', $expectedDeliveryDate); if (!$d || $d->format('Y-m-d') !== $expectedDeliveryDate) { $formError = 'Invalid Expected Delivery Date format (YYYY-MM-DD).'; } }
+
         if (empty($formError)) {
-            $costPerItem = floatval($costPerItemInput); $totalCost = $quantity * $costPerItem;
+            $costPerItem = floatval($costPerItemInput);
+            $totalCost = $quantity * $costPerItem; // Calculate total for the PO header
+
             try {
                 $pdo->beginTransaction();
-                $sqlPO = "INSERT INTO PurchaseOrders (SupplierID, AdminID, OrderDate, ExpectedDeliveryDate, Status, TotalCost, Notes) VALUES (:supplier_id, :admin_id, NOW(), :delivery_date, :status, :total_cost, :notes)";
+
+                // *** UPDATED: Insert using PerformedByUserID ***
+                $sqlPO = "INSERT INTO PurchaseOrders (SupplierID, PerformedByUserID, OrderDate, ExpectedDeliveryDate, Status, TotalCost, Notes)
+                          VALUES (:supplier_id, :user_id, NOW(), :delivery_date, :status, :total_cost, :notes)";
                 $stmtPO = $pdo->prepare($sqlPO);
-                $stmtPO->execute([':supplier_id' => $supplierId, ':admin_id' => $currentAdminId, ':delivery_date' => !empty($expectedDeliveryDate) ? $expectedDeliveryDate : null, ':status' => 'Pending', ':total_cost' => $totalCost, ':notes' => $notes ?: null]);
+                $stmtPO->execute([
+                    ':supplier_id' => $supplierId,
+                    ':user_id' => $currentAdminUserId, // Use correct session variable
+                    ':delivery_date' => !empty($expectedDeliveryDate) ? $expectedDeliveryDate : null,
+                    ':status' => 'Pending', // Default status
+                    ':total_cost' => $totalCost,
+                    ':notes' => $notes ?: null
+                ]);
                 $purchaseOrderId = $pdo->lastInsertId();
-                $sqlItem = "INSERT INTO PurchaseOrderItems (PurchaseOrderID, ProductID, QuantityOrdered, CostPerItem) VALUES (:po_id, :product_id, :quantity, :cost)";
+
+                // Insert the single item
+                $sqlItem = "INSERT INTO PurchaseOrderItems (PurchaseOrderID, ProductID, QuantityOrdered, CostPerItem)
+                            VALUES (:po_id, :product_id, :quantity, :cost)";
                 $stmtItem = $pdo->prepare($sqlItem);
-                $stmtItem->execute([':po_id' => $purchaseOrderId, ':product_id' => $productId, ':quantity' => $quantity, ':cost' => $costPerItem]);
-                $logDesc = "Admin created Purchase Order #{$purchaseOrderId} for Supplier ID {$supplierId}";
-                // Ensure AdminActivityLog table exists before logging
-                $stmtExists = $pdo->query("SHOW TABLES LIKE 'AdminActivityLog'");
-                if ($stmtExists->rowCount() > 0) {
-                    $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Purchase Order Created', ?, 'PurchaseOrder', ?)");
-                    $logStmt->execute([$currentAdminId, $purchaseOrderId, $logDesc]);
-                } else { error_log("AdminActivityLog table not found. Skipping log entry for PO #{$purchaseOrderId}."); }
+                $stmtItem->execute([
+                    ':po_id' => $purchaseOrderId,
+                    ':product_id' => $productId,
+                    ':quantity' => $quantity,
+                    ':cost' => $costPerItem
+                ]);
+
+                // Log activity using correct UserID column and session variable
+                 // Optional: Check if log table exists
+                $logDesc = "Admin (ID: {$currentAdminUserId}) created Purchase Order #{$purchaseOrderId} for Supplier ID {$supplierId}";
+                $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Purchase Order Created', ?, 'PurchaseOrder', ?)");
+                $logStmt->execute([$currentAdminUserId, $purchaseOrderId, $logDesc]);
+
                 $pdo->commit();
-                $_SESSION['flash_message'] = "Purchase Order #{$purchaseOrderId} created successfully."; header("Location: adminPurchaseOrder.php"); exit();
-            } catch (Exception $e) { if ($pdo->inTransaction()) { $pdo->rollBack(); } error_log("Create PO Error: " . $e->getMessage()); $formError = "Database error creating PO: " . ($e instanceof PDOException && $e->getCode() == '23000' ? 'Constraint violation.' : $e->getMessage()); }
-        }
+                $_SESSION['flash_message'] = "Purchase Order #{$purchaseOrderId} created successfully.";
+                header("Location: adminPurchaseOrder.php"); exit();
+
+            } catch (Exception $e) {
+                if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                error_log("Create PO Error: " . $e->getMessage());
+                // Provide more context on constraint violations if possible
+                if ($e instanceof PDOException && $e->getCode() == '23000') {
+                     if (stripos($e->getMessage(), 'ProductID')) {
+                         $formError = "Error: Invalid Product selected.";
+                     } elseif (stripos($e->getMessage(), 'SupplierID')) {
+                         $formError = "Error: Invalid Supplier selected.";
+                     } else {
+                         $formError = "Database error: Could not create Purchase Order due to a data conflict.";
+                     }
+                } else {
+                    $formError = "An unexpected database error occurred while creating the PO.";
+                }
+            }
+        } // End if(empty($formError))
     } // End action 'create_po'
 
     // --- Handle AJAX Status Update ---
     elseif ($action === 'update_po_status') {
-        header('Content-Type: application/json'); // Ensure JSON header for AJAX response
-        $response = ['success' => false, 'message' => 'An unknown error occurred.']; // Default response
+        header('Content-Type: application/json');
+        $response = ['success' => false, 'message' => 'An unknown error occurred.'];
 
-        if (!isset($_SESSION['admin_id'])) { send_json_response(false, 'Authentication required.', 401); }
+        // *** UPDATED: Authentication check ***
+        if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_type_id']) || $_SESSION['user_type_id'] != $adminTypeId) {
+             send_json_response(false, 'Authentication required.', 403);
+        }
+        $currentAdminUserId = $_SESSION['user_id']; // Get current admin ID
+
         $poId = filter_input(INPUT_POST, 'PurchaseOrderID', FILTER_VALIDATE_INT);
         $newStatus = $_POST['new_status'] ?? null;
 
@@ -123,16 +190,15 @@ if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($newStatus) || !in_array($newStatus, $poStatuses)) { send_json_response(false, 'Invalid Status selected.', 400); }
 
         try {
-            // Get current status BEFORE starting transaction
+            // Get current status BEFORE transaction
             $stmtGetCurrent = $pdo->prepare("SELECT Status FROM PurchaseOrders WHERE PurchaseOrderID = ?");
             $stmtGetCurrent->execute([$poId]);
             $currentPO = $stmtGetCurrent->fetch();
             $currentStatus = $currentPO['Status'] ?? null;
 
             if ($currentStatus === null) { send_json_response(false, "Purchase Order #{$poId} not found.", 404); }
-            if ($currentStatus === $newStatus) { send_json_response(true, "Status already set to '$newStatus'.", 200); } // No change needed
+            if ($currentStatus === $newStatus) { send_json_response(true, "Status already set to '$newStatus'.", 200); }
 
-            // Determine if stock should be ADDED
             $shouldIncreaseStock = ($newStatus === $stockReceiveStatus && $currentStatus !== $stockReceiveStatus);
 
             $pdo->beginTransaction();
@@ -144,49 +210,48 @@ if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmtItems->execute([$poId]);
                 $poItemsForStock = $stmtItems->fetchAll();
 
-                if (empty($poItemsForStock)) {
-                    error_log("Warning: PO #$poId has no items to increase stock for.");
-                } else {
-                    $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET Stock = Stock + :quantity WHERE Product_ID = :productId");
+                if (empty($poItemsForStock)) { error_log("Warning: PO #$poId has no items to increase stock for."); }
+                else {
+                    // *** UPDATED: Use StockQuantity column name ***
+                    $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET StockQuantity = StockQuantity + :quantity WHERE Product_ID = :productId");
                     foreach ($poItemsForStock as $item) {
                         $quantityToAdd = $item['QuantityOrdered'] ?? 0;
                         $productId = $item['ProductID'] ?? null;
                         if ($productId && $quantityToAdd > 0) {
                             $stmtUpdateStock->execute([':quantity' => $quantityToAdd, ':productId' => $productId]);
-                            // We assume the product exists. Add checks if needed.
                         }
                     }
+                    // Update PurchaseOrderItems.QuantityReceived (Assuming full receive on status change)
+                    // This might need more complex logic for partial receipts
+                    $stmtUpdateReceived = $pdo->prepare("UPDATE PurchaseOrderItems SET QuantityReceived = QuantityOrdered WHERE PurchaseOrderID = ?");
+                    $stmtUpdateReceived->execute([$poId]);
+
                     $stockMessage = " Stock levels updated.";
                 }
             } // End stock increase logic
 
-            // 2. Log the activity
-            $logDesc = "Admin updated status for PO #" . $poId . " from '" . htmlspecialchars($currentStatus) . "' to '" . htmlspecialchars($newStatus) . "'" . ($shouldIncreaseStock ? " (Stock Added)" : "");
-             // Ensure AdminActivityLog table exists before logging
-             $stmtExists = $pdo->query("SHOW TABLES LIKE 'AdminActivityLog'");
-             if ($stmtExists->rowCount() > 0) {
-                 $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (AdminID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'PO Status Update', ?, 'PurchaseOrder', ?)");
-                 $logStmt->execute([$_SESSION['admin_id'], $poId, $logDesc]);
-             } else { error_log("AdminActivityLog table not found. Skipping log entry for PO #{$poId} status update."); }
-
+            // 2. Log the activity using correct UserID column and session variable
+            $logDesc = "Admin (ID: {$currentAdminUserId}) updated status for PO #" . $poId . " from '" . htmlspecialchars($currentStatus) . "' to '" . htmlspecialchars($newStatus) . "'" . ($shouldIncreaseStock ? " (Stock Updated)" : "");
+            $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'PO Status Update', ?, 'PurchaseOrder', ?)");
+            $logStmt->execute([$currentAdminUserId, $poId, $logDesc]);
 
             // 3. Update the Purchase Order status
             $sqlUpdateStatus = "UPDATE PurchaseOrders SET Status = :newStatus WHERE PurchaseOrderID = :poId";
             $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus);
             $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':poId' => $poId]);
 
-            $pdo->commit(); // Commit transaction
+            $pdo->commit();
 
             $_SESSION['flash_message'] = "PO #$poId status updated to '$newStatus'.$stockMessage";
             send_json_response(true, "PO #$poId status updated.$stockMessage", 200);
 
-        } catch (Exception $e) { // Catch PDOException or general Exception
+        } catch (Exception $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
             $errorCode = ($e instanceof PDOException) ? $e->getCode() : 'General';
             error_log("AJAX PO Status Update Error (POID $poId): [" . $errorCode . "] " . $e->getMessage());
             send_json_response(false, 'Error updating PO status: ' . $e->getMessage(), 500);
         }
-        exit; // Stop script after AJAX response
+        // exit; // Exit is handled by send_json_response
     } // End action 'update_po_status'
 
 } // End POST handling block
@@ -197,16 +262,17 @@ if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // ==============================================
 if ($pdo && !$dbError) {
     try {
-        // Fetch Suppliers (Only active ones for creating new POs)
+        // Fetch Suppliers
         $suppliers = $pdo->query("SELECT SupplierID, SupplierName FROM Suppliers WHERE IsActive = 1 ORDER BY SupplierName")->fetchAll();
 
-        // Fetch Products
-        $products = $pdo->query("SELECT Product_ID, Product_name, Stock FROM ProductTable ORDER BY Product_name")->fetchAll();
+        // Fetch Products - *** UPDATED: Select StockQuantity ***
+        $products = $pdo->query("SELECT Product_ID, Product_name, StockQuantity FROM ProductTable ORDER BY Product_name")->fetchAll();
 
         // Fetch Purchase Orders (Split into Current and History)
-        $baseSqlPOs = "SELECT po.*, s.SupplierName
+        $baseSqlPOs = "SELECT po.*, s.SupplierName, performed_by.Username as PerformedByUsername
                        FROM PurchaseOrders po
-                       LEFT JOIN Suppliers s ON po.SupplierID = s.SupplierID"; // Use LEFT JOIN
+                       LEFT JOIN Suppliers s ON po.SupplierID = s.SupplierID
+                       LEFT JOIN Users performed_by ON po.PerformedByUserID = performed_by.UserID"; // Join Users table
 
         // Fetch Current POs
         $inPlaceholdersCurrent = implode(',', array_fill(0, count($currentPOStatuses), '?'));
@@ -221,7 +287,6 @@ if ($pdo && !$dbError) {
         $stmtHistory = $pdo->prepare($sqlHistory);
         $stmtHistory->execute($historyPOStatuses);
         $historyPurchaseOrders = $stmtHistory->fetchAll();
-
 
     } catch (PDOException $e) {
         $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching data for display: " . $e->getMessage();
@@ -243,8 +308,8 @@ $admin_links = [
     "Messages" => "adminMessages.php",
     "Reports" => "adminReports.php"
 ];
-$currentPage = basename($_SERVER['PHP_SELF']); // Should be adminPurchaseOrder.php
-$admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
+$currentPage = basename($_SERVER['PHP_SELF']); // adminPurchaseOrder.php
+$admin_username = htmlspecialchars($_SESSION['username'] ?? 'Admin', ENT_QUOTES, 'UTF-8'); // Use username from session
 
 ?>
 <!DOCTYPE html>
@@ -253,16 +318,15 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Purchase Orders - Admin ABC|DB</title>
-    <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="icon" type="image/png" href="pics/whitelogo.png"> <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.datatables.net/2.0.7/css/dataTables.bootstrap5.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
-        /* --- Base Admin Layout Styles (Consistent) --- */
+        /* --- Base Admin Layout Styles (Keep consistent) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Body padding */
+        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; } /* Padding for fixed header */
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1030; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
         .header-left { font-weight: bold; font-size: 1.2em; }
         .header-right { display: flex; align-items: center; gap: 15px; }
@@ -286,15 +350,22 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         /* --- Specific Styles --- */
         .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         .card-header { font-weight: bold; }
-        .table-container { margin-top: 30px; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); overflow-x: auto; }
+        .table-container { margin-top: 1.5rem; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); overflow-x: auto; }
         .table th, .table td { vertical-align: middle; font-size: 0.95em; white-space: nowrap; }
         .table thead th { background-color: #343a40; color: #fff; }
         .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; margin-right: 5px; margin-bottom: 5px; }
         .alert { margin-bottom: 20px; }
-         .status-select { min-width: 130px; max-width: 150px; display: inline-block; height: calc(1.5em + 0.5rem + 2px); padding: .25rem .5rem; font-size: .875rem; }
-         .status-spinner { vertical-align: middle; margin-left: 5px; width: 1rem; height: 1rem; }
+        .status-select { min-width: 130px; max-width: 150px; display: inline-block; height: calc(1.5em + 0.5rem + 2px); padding: .25rem .5rem; font-size: .875rem; }
+        .status-spinner { vertical-align: middle; margin-left: 5px; width: 1rem; height: 1rem; }
         /* Status text colors */
-         .status-pending { color: #ffc107; font-weight: bold; } .status-ordered { color: #6f42c1; font-weight: bold; } /* Example color */ .status-shipped { color: #0d6efd; font-weight: bold; } .status-received { color: #198754; font-weight: bold; } .status-cancelled { color: #dc3545; font-weight: bold; } .status-unknown { color: #6c757d; font-style: italic; }
+         .status-pending { color: #ffc107; font-weight: bold; }
+         .status-ordered { color: #6f42c1; font-weight: bold; } /* Example purple */
+         .status-shipped { color: #0d6efd; font-weight: bold; }
+         .status-received { color: #198754; font-weight: bold; }
+         .status-cancelled { color: #dc3545; font-weight: bold; }
+         .status-unknown { color: #6c757d; font-style: italic; }
+         .fst-italic { font-style: italic !important; }
+
         /* --- Responsive Styles --- */
         @media (max-width: 992px) {
              .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
@@ -328,18 +399,17 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
     <div class="sidenav-links">
         <?php
-        // Main Admin Links - Loop using $admin_links and $currentPage defined above
+        // Sidenav Loop
         if (isset($admin_links) && is_array($admin_links)) {
             foreach ($admin_links as $name => $link) {
-                $linkFile = basename($link); // Get the filename part of the link
+                $linkFile = basename($link);
                 $isActive = ($linkFile === $currentPage) ? 'active' : '';
-
-                $icon = ''; // Determine icon based on name
+                $icon = '';
                 if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
                 if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
                 if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
-                if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> '; // Icon for PO
-                if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> '; // Icon for Suppliers
+                if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> '; // Active Icon
+                if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> ';
                 if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
                 if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
                 if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
@@ -358,16 +428,14 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     </div>
 </div>
 
-<div class="main"> <div style="text-align: center;"><h2>Manage Purchase Orders</h2><br>        
-<h3><i class="bi bi-clock-history"></i> Current Purchase Orders (Pending / Ordered / Shipped)</h3>
-</div><br>
+<div class="main">
+    <div style="text-align: center;"><h2>Manage Purchase Orders</h2></div>
 
     <div id="messageArea">
         <?php if (!empty($dbError)): ?><div class='alert alert-danger fw-bold' role='alert'><?= nl2br(htmlspecialchars($dbError)) ?></div><?php endif; ?>
         <?php if (!empty($flashMessage)): ?><div class='alert alert-success alert-dismissible fade show status-update-alert' role='alert'><?= htmlspecialchars($flashMessage) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
         <?php if (!empty($flashError)): ?><div class='alert alert-danger alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashError) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
-        <?php // Show form-specific error if one occurred during POST
-              if (!empty($formError)): ?>
+        <?php if (!empty($formError)): ?>
             <div class='alert alert-warning alert-dismissible fade show' role='alert'><?= htmlspecialchars($formError) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>
         <?php endif; ?>
     </div>
@@ -379,11 +447,11 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
     </div>
 
     <div class="collapse <?= !empty($formError)? 'show' : '' ?> mb-4" id="addPurchaseOrderForm">
-        <div class="card">
+        <div class="card border-secondary">
             <div class="card-header bg-success text-white">
                 <i class="bi bi-receipt"></i> Create New Purchase Order
             </div>
-            <div class="card-body">
+            <div class="card-body p-4">
                 <form method="post" action="adminPurchaseOrder.php" class="row g-3 needs-validation" novalidate>
                     <input type="hidden" name="action" value="create_po">
 
@@ -393,7 +461,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                             <option value="">-- Select Supplier --</option>
                             <?php if (!empty($suppliers)): ?>
                                 <?php foreach($suppliers as $supplier): ?>
-                                    <option value="<?= $supplier['SupplierID'] ?>">
+                                    <option value="<?= $supplier['SupplierID'] ?>" <?= (isset($_POST['supplier_id']) && $_POST['supplier_id'] == $supplier['SupplierID']) ? 'selected' : '' ?>>
                                         <?= htmlspecialchars($supplier['SupplierName']) ?> (ID: <?= $supplier['SupplierID'] ?>)
                                     </option>
                                 <?php endforeach; ?>
@@ -405,11 +473,12 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                     </div>
                     <div class="col-md-6">
                         <label for="expected_delivery_date" class="form-label">Expected Delivery Date (Optional)</label>
-                        <input type="date" id="expected_delivery_date" name="expected_delivery_date" class="form-control">
+                        <input type="date" id="expected_delivery_date" name="expected_delivery_date" class="form-control" value="<?= htmlspecialchars($_POST['expected_delivery_date'] ?? '') ?>">
+                        <div class="invalid-feedback">Please enter a valid date.</div>
                     </div>
 
                      <hr class="my-3">
-                     <h6>Order Item (Add one item type per PO for now)</h6>
+                     <h6>Order Item <small class="text-muted">(Simple form: Add one item type per PO)</small></h6>
 
                      <div class="col-md-5">
                          <label for="product_id" class="form-label">Product</label>
@@ -417,9 +486,8 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                              <option value="">-- Select Product --</option>
                              <?php if (!empty($products)): ?>
                                  <?php foreach($products as $product): ?>
-                                     <option value="<?= htmlspecialchars($product['Product_ID']) ?>">
-                                         <?= htmlspecialchars($product['Product_name']) ?> (ID: <?= htmlspecialchars($product['Product_ID']) ?>) - Stock: <?= $product['Stock'] ?? 0 ?>
-                                     </option>
+                                     <option value="<?= htmlspecialchars($product['Product_ID']) ?>" <?= (isset($_POST['product_id']) && $_POST['product_id'] == $product['Product_ID']) ? 'selected' : '' ?>>
+                                         <?= htmlspecialchars($product['Product_name']) ?> (ID: <?= htmlspecialchars($product['Product_ID']) ?>) - Stock: <?= $product['StockQuantity'] ?? 0 ?> </option>
                                  <?php endforeach; ?>
                              <?php else: ?>
                                  <option value="" disabled>No products found.</option>
@@ -429,18 +497,18 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                      </div>
                      <div class="col-md-3">
                          <label for="quantity" class="form-label">Quantity</label>
-                         <input type="number" id="quantity" name="quantity" class="form-control" min="1" required>
+                         <input type="number" id="quantity" name="quantity" class="form-control" min="1" required value="<?= htmlspecialchars($_POST['quantity'] ?? '') ?>">
                          <div class="invalid-feedback">Please enter a quantity of 1 or more.</div>
                      </div>
                      <div class="col-md-4">
                          <label for="cost_per_item" class="form-label">Cost Per Item (₱)</label>
-                         <input type="number" id="cost_per_item" name="cost_per_item" class="form-control" min="0" step="0.01" required>
-                         <div class="invalid-feedback">Please enter a valid cost (0 or more).</div>
+                         <input type="number" id="cost_per_item" name="cost_per_item" class="form-control" min="0" step="0.01" required value="<?= htmlspecialchars($_POST['cost_per_item'] ?? '') ?>">
+                         <div class="invalid-feedback">Please enter a valid cost (e.g., 123.45).</div>
                      </div>
 
                      <div class="col-12">
                          <label for="notes" class="form-label">Notes (Optional)</label>
-                         <textarea id="notes" name="notes" class="form-control" rows="3"></textarea>
+                         <textarea id="notes" name="notes" class="form-control" rows="3"><?= htmlspecialchars($_POST['notes'] ?? '') ?></textarea>
                      </div>
 
                     <div class="col-12 text-end mt-3">
@@ -450,9 +518,8 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                         </button>
                     </div>
                 </form>
-            </div></div></div>
-            <div class="card table-container mb-5">
-         <div class="card-header"><i class="bi bi-clock-history"></i> Current Purchase Orders (Pending/Ordered/Shipped)</div>
+            </div></div></div><div class="card table-container mb-5">
+         <div class="card-header bg-light"><i class="bi bi-clock-history"></i> Current Purchase Orders (Pending/Ordered/Shipped)</div>
          <div class="card-body">
             <div class="table-responsive">
                 <table id="currentPurchaseOrdersTable" class="table table-striped table-bordered table-hover" style="width:100%;">
@@ -463,8 +530,8 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                             <th>Order Date</th>
                             <th>Expected Delivery</th>
                             <th class="text-end">Total Cost</th>
-                            <th>Status</th>
-                            <th>Actions</th>
+                            <th>Placed By</th> <th>Status</th>
+                            <th class="text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -476,7 +543,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                                     <td><?= htmlspecialchars(date("Y-m-d H:i", strtotime($po['OrderDate']))) ?></td>
                                     <td><?= !empty($po['ExpectedDeliveryDate']) ? htmlspecialchars(date("Y-m-d", strtotime($po['ExpectedDeliveryDate']))) : 'N/A' ?></td>
                                     <td class="text-end">₱<?= htmlspecialchars(number_format($po['TotalCost'] ?? 0.00, 2)) ?></td>
-                                    <td>
+                                     <td><?= htmlspecialchars($po['PerformedByUsername'] ?? 'N/A') ?></td> <td>
                                         <div class="d-flex align-items-center">
                                             <select class="form-select form-select-sm status-select"
                                                     data-po-id="<?= htmlspecialchars($po['PurchaseOrderID']) ?>"
@@ -491,29 +558,31 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                                             <span class="spinner-border spinner-border-sm status-spinner ms-2" role="status" aria-hidden="true" style="display: none;"></span>
                                         </div>
                                     </td>
-                                    <td>
-                                        <a href="adminViewPurchaseOrder.php?id=<?= htmlspecialchars($po['PurchaseOrderID']) ?>" class="btn btn-info btn-sm" title="View Details">
-                                            <i class="bi bi-eye-fill"></i> Details
+                                    <td class="text-center text-nowrap">
+                                         <a href="adminViewPurchaseOrder.php?id=<?= htmlspecialchars($po['PurchaseOrderID']) ?>" class="btn btn-info btn-sm" title="View Details">
+                                            <i class="bi bi-eye-fill"></i>
                                         </a>
+                                        <?php /* if ($po['Status'] === 'Pending' || $po['Status'] === 'Ordered'): ?>
+                                             <button type="button" class="btn btn-danger btn-sm cancel-po-btn" data-po-id="<?= $po['PurchaseOrderID'] ?>" title="Cancel PO">
+                                                 <i class="bi bi-x-circle-fill"></i>
+                                             </button>
+                                        <?php endif; */ ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                        <?php elseif (empty($dbError)): ?>
-                            <?php elseif (empty($dbError)): ?>
-                             <tr>
-                                 <td class="text-center text-muted" style="font-style: italic;">No current purchase orders found.</td>
-                                 <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> </tr>
-                         <?php else: ?>
-                             <tr>
-                                <td class="text-center text-danger">Error loading current purchase orders.</td>
-                                <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> </tr>
-                        <?php endif; ?>
+                         <?php endif; // End if !empty($currentPurchaseOrders) ?>
+                         <?php
+                            // *** REMOVED the manual "No current purchase orders" row with colspan ***
+                            // DataTables will use the 'language.emptyTable' setting if the loop generates no rows.
+                          ?>
                     </tbody>
                 </table>
             </div></div></div><hr class="my-5">
+
+
     <h3><i class="bi bi-check-circle-fill"></i> Purchase Order History (Received / Cancelled)</h3>
     <div class="card table-container">
-         <div class="card-header"><i class="bi bi-table"></i> Completed/Cancelled Purchase Orders</div>
+         <div class="card-header bg-light"><i class="bi bi-list-task"></i> Completed/Cancelled Purchase Orders</div>
          <div class="card-body">
             <div class="table-responsive">
                 <table id="historyPurchaseOrdersTable" class="table table-striped table-bordered table-hover" style="width:100%;">
@@ -524,14 +593,13 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                             <th>Order Date</th>
                             <th>Expected Delivery</th>
                             <th class="text-end">Total Cost</th>
-                            <th>Final Status</th>
-                            <th>Actions</th>
+                             <th>Placed By</th> <th>Final Status</th>
+                            <th class="text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (!empty($historyPurchaseOrders)): ?>
                             <?php foreach ($historyPurchaseOrders as $po):
-                                // Add status class for visual distinction if desired
                                 $statusClass = '';
                                 if ($po['Status'] === 'Received') $statusClass = 'status-received';
                                 elseif ($po['Status'] === 'Cancelled') $statusClass = 'status-cancelled';
@@ -542,25 +610,21 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
                                     <td><?= htmlspecialchars(date("Y-m-d H:i", strtotime($po['OrderDate']))) ?></td>
                                     <td><?= !empty($po['ExpectedDeliveryDate']) ? htmlspecialchars(date("Y-m-d", strtotime($po['ExpectedDeliveryDate']))) : 'N/A' ?></td>
                                     <td class="text-end">₱<?= htmlspecialchars(number_format($po['TotalCost'] ?? 0.00, 2)) ?></td>
-                                    <td>
+                                     <td><?= htmlspecialchars($po['PerformedByUsername'] ?? 'N/A') ?></td> <td>
                                         <span class="<?= $statusClass ?>"><?= htmlspecialchars($po['Status']) ?></span>
                                     </td>
-                                    <td>
+                                    <td class="text-center text-nowrap">
                                         <a href="adminViewPurchaseOrder.php?id=<?= htmlspecialchars($po['PurchaseOrderID']) ?>" class="btn btn-info btn-sm" title="View Details">
-                                            <i class="bi bi-eye-fill"></i> Details
+                                            <i class="bi bi-eye-fill"></i>
                                         </a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                        <?php elseif (empty($dbError)): ?>
-                            <tr>
-                                 <td class="text-center text-muted" style="font-style: italic;">No received or cancelled purchase orders found.</td>
-                                 <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> </tr>
-                         <?php else: ?>
-                             <tr>
-                                <td class="text-center text-danger">Error loading purchase order history.</td>
-                                <td></td> <td></td> <td></td> <td></td> <td></td> <td></td> </tr>
-                        <?php endif; ?>
+                        <?php endif; // End if !empty($historyPurchaseOrders) ?>
+                         <?php
+                            // *** REMOVED the manual "No history purchase orders" row with colspan ***
+                            // DataTables will use the 'language.emptyTable' setting if the loop generates no rows.
+                          ?>
                     </tbody>
                 </table>
             </div></div></div></div> <footer>
@@ -578,59 +642,50 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         const select = $(selectElement);
         const poId = select.data('po-id');
         const newStatus = select.val();
-        // Find the original selected value more reliably
-        const originalStatus = select.find('option').filter(function() { return this.defaultSelected; }).val();
+        const originalOption = select.find('option').filter(function() { return this.defaultSelected; });
+        const originalStatusValue = originalOption.val();
         const spinner = select.siblings('.status-spinner');
-        const stockReceiveStatus = '<?= $stockReceiveStatus ?>'; // Get status from PHP
+        const stockReceiveStatusJS = '<?= $stockReceiveStatus ?>'; // Get status from PHP
 
-        if (!newStatus || newStatus === originalStatus) {
-             select.val(originalStatus); // Reset if no change or invalid
-             return;
-        }
+        if (!newStatus || newStatus === originalStatusValue) { return; } // No change
 
         let confirmMsg = `Are you sure you want to update PO #${poId} status to "${newStatus}"?`;
-        if (newStatus === stockReceiveStatus && originalStatus !== stockReceiveStatus) {
-            confirmMsg += `\n\nWARNING: This will add the ordered quantities to the product stock levels. This action should only be done once the items are physically received.`;
+        if (newStatus === stockReceiveStatusJS && originalStatusValue !== stockReceiveStatusJS) {
+            confirmMsg += `\n\nWARNING: This will add the ordered quantities to product stock levels. Proceed only if items are physically received.`;
         }
 
         if (!confirm(confirmMsg)) {
-             select.val(originalStatus); // Revert dropdown if cancelled
-             return;
+             select.val(originalStatusValue); return; // Revert dropdown if cancelled
         }
 
         select.prop('disabled', true);
         spinner.show();
-        $('#messageArea .status-update-alert').remove(); // Clear previous alerts
+        $('#messageArea .status-update-alert').remove();
 
         const formData = new FormData();
-        formData.append('action', 'update_po_status'); // New action name
-        formData.append('PurchaseOrderID', poId);     // Use correct ID name
+        formData.append('action', 'update_po_status');
+        formData.append('PurchaseOrderID', poId);
         formData.append('new_status', newStatus);
 
-        fetch('adminPurchaseOrder.php', { // Post back to the same page
+        fetch('adminPurchaseOrder.php', { // Post back to self
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' } // Identify as AJAX
         })
         .then(response => {
-            // Check if response is ok and is JSON
-            if (!response.ok) {
+             if (response.status === 401 || response.status === 403) { // Auth check
+                 return response.json().then(data => { throw new Error(data.message || `Server error ${response.status}`); });
+             }
+             if (!response.ok) {
                 return response.text().then(text => { throw new Error(text || `Server error ${response.status}`) });
             }
             const contentType = response.headers.get("content-type");
-             if (contentType && contentType.indexOf("application/json") !== -1) {
-                 return response.json();
-             } else {
-                  // Handle cases where response isn't JSON (e.g., HTML error page)
-                  return response.text().then(text => {
-                      console.error("Received non-JSON response:", text);
-                      throw new Error("Received an unexpected response from the server.")
-                  });
-             }
+             if (contentType && contentType.indexOf("application/json") !== -1) { return response.json(); }
+             else { throw new Error("Received non-JSON response: " + text) }
         })
         .then(data => {
             if (data.success) {
-                // Reload the page to reflect changes and show flash message from session
-                window.location.reload();
+                window.location.reload(); // Reload page to show flash message and update tables
             } else {
                 throw new Error(data.message || 'Update failed on server.');
             }
@@ -638,58 +693,63 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
         .catch(error => {
             console.error('PO Status Update Error:', error);
             $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert'>Update failed for PO #${poId}: ${error.message || 'Unknown error'}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`);
-            // Revert dropdown to original value on error
-            select.val(originalStatus);
+            select.val(originalStatusValue); // Revert dropdown on error
         })
         .finally(() => {
-            // Re-enable dropdown only if there was an error message shown for this specific update
-            if ($(`#messageArea .status-update-alert:contains('PO #${poId}')`).hasClass('alert-danger')) {
+            // Re-enable only if error shown for this specific update
+             if ($(`#messageArea .status-update-alert:contains('PO #${poId}')`).hasClass('alert-danger')) {
                  select.prop('disabled', false);
             }
-            // Spinner is hidden implicitly by page reload on success, or here on error
             spinner.hide();
-            // Auto-hide the new alert after a delay
-            setTimeout(() => {
+            setTimeout(() => { // Auto-hide AJAX alert
                 $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); });
-            }, 6000);
+            }, 7000);
         });
     }
 
 
     (function () {
-        'use strict' // Enable strict mode
+        'use strict'; // Enable strict mode
 
         // Initialize DataTables for BOTH tables
-        const initTable = (tableId, searchLabel) => {
-             if (document.getElementById(tableId)) {
+        const initTable = (tableId, searchLabel, emptyMsg) => {
+             if ($.fn.dataTable && document.getElementById(tableId)) {
                 try {
                     new DataTable(`#${tableId}`, {
                         pageLength: 10,
-                        order: [[2, 'desc']], // Sort by Order Date desc initially
+                        order: [[2, 'desc']], // Sort by Order Date desc
                         columnDefs: [
-                            { orderable: false, targets: [5, 6] }, // Disable sorting on Status select & Actions
-                            { type: 'num-fmt', targets: 4 } // Format currency column if needed
+                            { orderable: false, targets: [6, 7] }, // Disable sorting on Status select & Actions (adjust index if columns change)
+                            { type: 'num-fmt', targets: 4 } // Format currency column (Total Cost)
                         ],
-                        language: { search: searchLabel }
+                        language: {
+                             search: searchLabel,
+                             emptyTable: emptyMsg // Use specific empty message
+                        }
                     });
-                } catch (e) { console.error(`Error initializing DataTable for ${tableId}:`, e); }
+                } catch (e) {
+                    console.error(`Error initializing DataTable for ${tableId}:`, e);
+                    $('#messageArea').prepend(`<div class='alert alert-warning alert-dismissible fade show' role='alert'>Could not initialize table features for ${tableId}.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>`);
+                }
             }
         };
 
-        initTable('currentPurchaseOrdersTable', 'Filter current POs:');
-        initTable('historyPurchaseOrdersTable', 'Filter PO history:');
+        initTable('currentPurchaseOrdersTable', 'Filter current POs:', 'No current purchase orders found.');
+        initTable('historyPurchaseOrdersTable', 'Filter PO history:', 'No received or cancelled purchase orders found.');
 
 
         // Auto-hide Bootstrap alerts
-        const alertList = document.querySelectorAll('.alert-dismissible');
+        const alertList = document.querySelectorAll('#messageArea .alert-dismissible');
         alertList.forEach(function (alert) {
             setTimeout(() => {
-                const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
-                if (bsAlert) { bsAlert.close(); }
+                 if (document.body.contains(alert)) {
+                    const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
+                    if (bsAlert) { bsAlert.close(); }
+                 }
             }, 5000); // 5 seconds
         });
 
-         // Bootstrap Form Validation
+         // Bootstrap Form Validation Script
          const forms = document.querySelectorAll('.needs-validation');
          Array.from(forms).forEach(form => {
              form.addEventListener('submit', event => {
@@ -698,6 +758,8 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
              }, false);
          });
 
+         // Add specific JS for this page if needed, e.g., dynamic cost calculation
+
     })(); // Immediately Invoked Function Expression (IIFE)
 </script>
 
@@ -705,5 +767,7 @@ $admin_username = htmlspecialchars($_SESSION['admin_username'] ?? 'Admin', ENT_Q
 </html>
 <?php
 // Close connection if opened
-if ($pdo) { $pdo = null; }
+if ($pdo) {
+    $pdo = null;
+}
 ?>
