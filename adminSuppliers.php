@@ -75,17 +75,6 @@ $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 $formError = '';
 $suppliers = []; // Initialize suppliers array
 
-// --- Define Admin Links & Current Page Info ---
-$admin_links = [
-    "Dashboard" => "adminHome.php",
-    "Users" => "adminUser.php",
-    "Products" => "adminProduct.php",
-    "Orders" => "adminOrders.php",
-    "Purchasing" => "adminPurchaseOrder.php",
-    "Suppliers" => "adminSuppliers.php", // This page
-    "Messages" => "adminMessages.php",
-    "Reports" => "adminReports.php"
-];
 $currentPage = basename($_SERVER['PHP_SELF']); // adminSuppliers.php
 $admin_username = htmlspecialchars($_SESSION['username'] ?? 'Admin', ENT_QUOTES, 'UTF-8'); // Use username from session
 
@@ -264,18 +253,11 @@ if ($pdo && !$dbError) {
 
 } // End of check for $pdo && !$dbError
 
+require 'adminNav.php'; // Assumes adminNav.php exists and starts HTML/HEAD/BODY/HEADER/SIDENAV
 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= $editing ? 'Edit Supplier' : 'Manage Suppliers' ?> - Admin ABC|DB</title>
-    <link rel="icon" type="image/png" href="pics/whitelogo.png"> <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link href="https://cdn.datatables.net/2.0.7/css/dataTables.bootstrap5.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <style>
+
+<style>
         /* --- Base Admin Layout Styles (Keep consistent) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
@@ -335,44 +317,6 @@ if ($pdo && !$dbError) {
     </style>
 </head>
 <body>
-
-<header>
-    <div class="header-left">ABC|DB Admin - Suppliers</div>
-    <div class="header-right"><span>Logged in as: <?php echo $admin_username; ?></span></div>
-</header>
-
-<div class="sidenav">
-    <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
-    <div class="sidenav-links">
-        <?php
-        // Sidenav Loop
-        if (isset($admin_links) && is_array($admin_links)) {
-            foreach ($admin_links as $name => $link) {
-                $linkFile = basename($link);
-                $isActive = ($linkFile === $currentPage) ? 'active' : '';
-                $icon = '';
-                if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
-                if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> ';
-                if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
-                if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> ';
-                if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> '; // Active Icon
-                if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
-                if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
-                if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
-                echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
-            }
-        } else {
-             echo "<p style='color: #ffc107; padding: 10px;'>Error: Admin links not defined.</p>";
-        }
-        ?>
-    </div>
-    <div class="logout-section">
-        <a href="adminLogout.php" title="Logout">
-             <i class="bi bi-box-arrow-right"></i>
-             <span>Logout</span>
-        </a>
-    </div>
-</div>
 
 <div class="main">
     <div style="text-align: center;"><h2>Manage Suppliers</h2></div>

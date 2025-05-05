@@ -70,17 +70,6 @@ $formError = '';
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 
-// --- Define Admin Links & Current Page Info ---
-$admin_links = [
-    "Dashboard" => "adminHome.php",
-    "Users" => "adminUser.php", // Parent page
-    "Products" => "adminProduct.php",
-    "Orders" => "adminOrders.php",
-    "Purchasing" => "adminPurchaseOrder.php",
-    "Suppliers" => "adminSuppliers.php",
-    "Messages" => "adminMessages.php",
-    "Reports" => "adminReports.php"
-];
 $currentPage = "adminUser.php"; // Highlight the parent 'Users' link
 $admin_username = htmlspecialchars($_SESSION['username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
 
@@ -310,17 +299,11 @@ if ($pdo && !$dbError) {
 
 } // End of check for $pdo && !$dbError
 
+require 'adminNav.php'; // Assumes adminNav.php exists and starts HTML/HEAD/BODY/HEADER/SIDENAV
 
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Addresses for <?= $userInfo ? htmlspecialchars($userInfo['Username']) : "User ID $userId" ?> - Admin ABC|DB</title>
-    <link rel="icon" type="image/png" href="pics/whitelogo.png"> <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
-    <style>
+
+<style>
         /* --- Base Admin Layout Styles (Copied from adminUser.php) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
@@ -383,41 +366,6 @@ if ($pdo && !$dbError) {
     </style>
 </head>
 <body>
-
-<header>
-    <div class="header-left">ABC|DB Admin - Manage Addresses</div>
-    <div class="header-right">
-        <span>Logged in as: <?php echo $admin_username; ?></span>
-    </div>
-</header>
-
-<div class="sidenav">
-    <div class="logo-container"><a href="adminHome.php"><img src="pics/whitelogo.png" alt="ABC|DB Logo" class="logo"></a></div>
-    <div class="sidenav-links">
-        <?php
-        // Sidenav Loop - Highlighting 'Users' as the parent active page
-        foreach ($admin_links as $name => $link) {
-            $isActive = ($link === $currentPage) ? 'active' : ''; // Use $currentPage='adminUser.php'
-            $icon = '';
-            if ($name === 'Dashboard') $icon = '<i class="bi bi-grid-1x2-fill"></i> ';
-            if ($name === 'Users') $icon = '<i class="bi bi-people-fill"></i> '; // Active icon
-            if ($name === 'Products') $icon = '<i class="bi bi-box-seam-fill"></i> ';
-            if ($name === 'Purchasing') $icon = '<i class="bi bi-receipt"></i> ';
-            if ($name === 'Suppliers') $icon = '<i class="bi bi-truck"></i> ';
-            if ($name === 'Orders') $icon = '<i class="bi bi-clipboard-check-fill"></i> ';
-            if ($name === 'Messages') $icon = '<i class="bi bi-envelope-fill"></i> ';
-            if ($name === 'Reports') $icon = '<i class="bi bi-file-earmark-bar-graph-fill"></i> ';
-            echo "<a href='$link' class='$isActive' title='$name'>$icon<span>$name</span></a>";
-        }
-        ?>
-    </div>
-    <div class="logout-section">
-        <a href="adminLogout.php" title="Logout">
-            <i class="bi bi-box-arrow-right"></i>
-            <span>Logout</span>
-        </a>
-    </div>
-</div>
 
 <div class="main">
     <nav aria-label="breadcrumb">
