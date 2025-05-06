@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS OrderItems;
 DROP TABLE IF EXISTS OrderTable;
 DROP TABLE IF EXISTS Orders;
 DROP TABLE IF EXISTS CartTable;
+DROP TABLE IF EXISTS ImageTable;
 DROP TABLE IF EXISTS AddressTable; -- Depends on UserTable/Users
 -- Now drop product-related tables that don't depend on users
 DROP TABLE IF EXISTS ProductImages;
@@ -25,6 +26,7 @@ DROP TABLE IF EXISTS CategoryTable;
 -- Finally, drop the user-related tables being replaced/created
 DROP TABLE IF EXISTS UserTable;     -- Will be merged
 DROP TABLE IF EXISTS AdminTable;    -- Will be merged
+DROP TABLE IF EXISTS AdminReplies;    -- Will be merged
 DROP TABLE IF EXISTS Users;         -- The new merged table
 DROP TABLE IF EXISTS UserTypes;     -- The new type table
 
@@ -257,7 +259,12 @@ SET FOREIGN_KEY_CHECKS=1;
 -- Insert Initial Data (Example: User Types)
 -- ==================================================================
 
-UPDATE ProductTable
-SET StockQuantity = GREATEST(0, StockQuantity - :quantity) -- Subtract quantity, prevent going below 0
-WHERE Product_ID = :productId
-AND StockQuantity >= :quantity -- IMPORTANT CHECK: Only update if current stock is sufficient
+CREATE TABLE AdminReplies (
+    ReplyID INT AUTO_INCREMENT PRIMARY KEY,
+    MessageID INT NOT NULL COMMENT 'FK to ContactMessages',
+    AdminUserID INT NOT NULL COMMENT 'FK to Users table (Admin who replied)',
+    ReplyBody TEXT NOT NULL,
+    RepliedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (MessageID) REFERENCES ContactMessages(MessageID) ON DELETE CASCADE, -- If original message deleted, delete replies
+    FOREIGN KEY (AdminUserID) REFERENCES Users(UserID) ON DELETE NO ACTION -- Don't delete reply if admin deleted
+) ENGINE=InnoDB COMMENT='Stores admin replies to user contact messages';
