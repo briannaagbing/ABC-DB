@@ -5,7 +5,9 @@ ini_set('display_errors', 1); // Keep uncommented during debugging
 // ***************************************************************
 
 // Make sure session is started BEFORE any output
-session_start();
+if (session_status() == PHP_SESSION_NONE) { // Ensure session_start() is called only once
+    session_start();
+}
 
 // --- Configuration ---
 $host = "localhost";
@@ -15,6 +17,10 @@ $pass = "";     // Your database password
 $error = null; // Initialize error variable
 $lockoutDuration = 600; // 10 minutes lockout (600 seconds)
 $maxLoginAttempts = 10; // Allow 10 attempts before lockout
+
+// Define UserTypeIDs (good practice to define them, makes code clearer)
+$adminUserTypeId = 1;
+$page1UserTypeId = 2; // This is the UserTypeID that should access page1.php
 
 // --- Login Attempt / Lockout Handling ---
 // Initialize session variables if they don't exist
@@ -36,7 +42,7 @@ if ($_SESSION['lockout_time'] !== null) {
     }
 }
 // Also check if attempts limit was just reached (edge case for immediate lockout message)
-elseif ($_SESSION['login_attempts'] >= $maxLoginAttempts) {
+elseif ($_SESSION['login_attempts'] >= $maxLoginAttempts && !isset($_SESSION['lockout_time'])) { // Ensure lockout_time isn't already set
      $_SESSION['lockout_time'] = time(); // Start lockout now
      $error = "Too many failed login attempts. Please try again in " . ceil($lockoutDuration / 60) . " minute(s).";
      $isLockedOut = true;
@@ -72,7 +78,7 @@ if (!$isLockedOut) {
                                        WHERE Username = :username AND IsActive = TRUE");
                 $stmt->bindParam(':username', $username_input, PDO::PARAM_STR);
                 $stmt->execute();
-                $user = $stmt->fetch(); // Fetch potential user (could be admin or customer)
+                $user = $stmt->fetch();
 
                 $loginSuccess = false; // Flag to track successful login
 
@@ -80,7 +86,7 @@ if (!$isLockedOut) {
                     // --- User found and is active, verify password ---
                     if (password_verify($raw_password, $user['Password_hash'])) {
                         // --- Password Matches! ---
-                        $loginSuccess = true;
+                        $loginSuccess = true; // Mark login as successful (password-wise)
 
                         // Reset lockout attempts on successful login
                         $_SESSION['login_attempts'] = 0;
@@ -89,55 +95,57 @@ if (!$isLockedOut) {
                         // Regenerate session ID for security (prevents session fixation)
                         session_regenerate_id(true);
 
-                        // Store user info in session using consistent keys
-                        // These keys should be checked on subsequent pages (like adminOrders.php)
+                        // Store user info in session
                         $_SESSION['user_id'] = $user['UserID'];
-                        $_SESSION['username'] = $user['Username']; // Used for display (e.g., "Logged in as: ...")
-                        $_SESSION['user_type_id'] = $user['UserTypeID']; // Crucial for authorization checks
+                        $_SESSION['username'] = $user['Username'];
+                        $_SESSION['user_type_id'] = $user['UserTypeID'];
 
                         // --- Redirect based on UserTypeID ---
-                        $adminTypeId = 1; // Matches the UserTypes INSERT statement for 'Admin'
-
-                        if ($user['UserTypeID'] == $adminTypeId) {
+                        if ($user['UserTypeID'] == $adminUserTypeId) {
                             // Redirect Admins to their dashboard
                             header("Location: adminHome.php");
-                            exit(); // IMPORTANT: Exit after redirect
+                            exit();
+                        } elseif ($user['UserTypeID'] == $page1UserTypeId) {
+                            // Redirect UserType 2 to page1.php
+                            header("Location: page1.php");
+                            exit();
                         } else {
-                            // Redirect Customers (or other non-admin types) to their page
-                            header("Location: page1.php"); // Change page1.php to your customer homepage/dashboard
-                            exit(); // IMPORTANT: Exit after redirect
+                            // Authenticated, but not an admin and not type 2.
+                            // What to do? You could redirect to a generic "my account" page,
+                            // or display an error on the login page.
+                            // For this example, let's show an error on the login page.
+                            // The session is set, so they are "logged in" but have no specific landing page from here.
+                            $error = "Login successful, but your account type does not have a designated page. Please contact support.";
+                            // No exit() here, so the login page will re-render with this error.
+                            // $loginSuccess remains true, so it won't trigger "incorrect password" logic.
                         }
                     }
                 }
 
-                // --- Login Failed ---
-                // (Handles user not found, inactive user, or incorrect password scenarios)
-                if (!$loginSuccess) {
-                    $error = "Incorrect username or password."; // Keep error message generic
-                    $_SESSION['login_attempts']++; // Increment failed attempts
+                // --- Login Failed (or password correct but no redirect occurred for other user types) ---
+                if (!$loginSuccess) { // This will trigger if $user is false OR password_verify is false
+                    $error = $error ?: "Incorrect username or password."; // Use existing error if set (e.g., by non-redirected user type), otherwise generic
+                    $_SESSION['login_attempts']++;
 
-                    // Check if lockout should start now
-                    if ($_SESSION['login_attempts'] >= $maxLoginAttempts) {
-                         $_SESSION['lockout_time'] = time(); // Start lockout timer
-                         $remaining = $lockoutDuration; // Lockout starts now
-                         // Update error message to reflect lockout starting
+                    if ($_SESSION['login_attempts'] >= $maxLoginAttempts && !isset($_SESSION['lockout_time'])) {
+                         $_SESSION['lockout_time'] = time();
+                         $remaining = $lockoutDuration;
                          $error = "Too many failed login attempts. Please try again in " . ceil($remaining / 60) . " minute(s).";
-                         $isLockedOut = true; // Set lockout state for immediate feedback on the form button
+                         $isLockedOut = true;
                      }
                 }
-            } // End check for empty username/password
-        } // End check for POST request
+            }
+        }
 
     } catch (PDOException $e) {
-        error_log("Sign In DB Error: " . $e->getMessage()); // Log detailed error for server admin
-        $error = "An error occurred connecting to the database. Please try again later."; // More specific generic error
+        error_log("Sign In DB Error: " . $e->getMessage());
+        $error = "An error occurred connecting to the database. Please try again later.";
     } finally {
-        // Close connection if it was opened
         if ($pdo) {
              $pdo = null;
         }
     }
-} // End if !$isLockedOut
+}
 
 ?>
 <!DOCTYPE html>
@@ -149,7 +157,8 @@ if (!$isLockedOut) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link rel="stylesheet" href="css/signIn.css"> </head>
+    <link rel="stylesheet" href="css/signIn.css">
+</head>
 <body class="d-flex align-items-center min-vh-100 py-4 bg-body-tertiary">
 
     <div class="container">
@@ -158,7 +167,8 @@ if (!$isLockedOut) {
 
                  <div class="text-center mb-4">
                     <a href="Home2.php">
-                        <img src="pics/darkgraylogo.png" alt="ABC|DB Logo" width="72"> </a>
+                        <img src="pics/darkgraylogo.png" alt="ABC|DB Logo" width="72">
+                    </a>
                  </div>
 
                 <div class="card login-card">
@@ -174,14 +184,14 @@ if (!$isLockedOut) {
                             </div>
                         <?php endif; ?>
 
-                        <form method="POST" action="signIn.php" novalidate>
+                        <form method="POST" action="<?= htmlspecialchars($_SERVER["PHP_SELF"]); ?>" novalidate>
                             <div class="form-floating mb-3">
-                                <input type="text" class="form-control <?= !empty($error) && isset($_POST['username']) ? 'is-invalid' : '' ?>" id="username" name="username" placeholder="Username" required value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                <input type="text" class="form-control <?= (!empty($error) && strpos($error, 'Username') !== false && isset($_POST['username'])) ? 'is-invalid' : '' ?>" id="username" name="username" placeholder="Username" required value="<?= htmlspecialchars($_POST['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                 <label for="username">Username</label>
                             </div>
 
                             <div class="form-floating mb-3">
-                                <input type="password" class="form-control <?= !empty($error) ? 'is-invalid' : '' ?>" id="password" name="password" placeholder="Password" required>
+                                <input type="password" class="form-control <?= (!empty($error) && (strpos($error, 'password') !== false || strpos($error, 'Password') !== false) ) ? 'is-invalid' : '' ?>" id="password" name="password" placeholder="Password" required>
                                 <label for="password">Password</label>
                             </div>
 
@@ -198,8 +208,13 @@ if (!$isLockedOut) {
                              | <a href="Home2.php" class="btn btn-link btn-sm">Back to Home</a>
                         </div>
 
-                    </div> </div> <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?= date("Y"); ?> ABC|DB</p>
+                    </div>
+                </div>
+                <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?= date("Y"); ?> ABC|DB</p>
 
-            </div> </div> </div> <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

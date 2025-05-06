@@ -12,17 +12,49 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
+// --- BEGIN USER TYPE ACCESS CONTROL ---
+$requiredUserTypeId = 2; // Only UserTypeID 2 can access this "My Orders" page
+$adminUserTypeId = 1;    // Assuming admin UserTypeID is 1
+
+// 2. Check if user_type_id is set in session (it should be if logged in correctly)
+if (!isset($_SESSION['user_type_id'])) {
+    error_log("CRITICAL: UserTypeID not set in session for UserID: " . $_SESSION['user_id'] . " on userOrders.php. Forcing logout.");
+    session_unset(); // Clear all session variables
+    session_destroy(); // Destroy the session
+    header("Location: signIn.php?error=SessionInvalidMyOrders");
+    exit();
+}
+
+// 3. Check if the logged-in user has the correct UserTypeID
+if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
+    // User is logged in, but does not have the required UserTypeID for this page.
+    if ((int)$_SESSION['user_type_id'] === $adminUserTypeId) {
+        // If the user is an admin, redirect them to their dashboard.
+        // Admins should have a different interface for viewing/managing all orders.
+        header("Location: adminHome.php?error=AccessDeniedToUserOrdersPage");
+        exit();
+    } else {
+        // For any other authenticated but unauthorized user type.
+        error_log("Unauthorized access attempt to userOrders.php by UserID: " . $_SESSION['user_id'] . " with UserTypeID: " . $_SESSION['user_type_id']);
+        header("Location: signIn.php?error=AccessDeniedRoleMyOrders");
+        exit();
+    }
+}
+// --- END USER TYPE ACCESS CONTROL ---
+
+// If the script reaches this point, the user is logged in AND has UserTypeID = 2.
+
 // --- Page Specific Configuration ---
 $pageTitle = "My Orders - ABC|DB"; // Title for this page (Used by userNav.php)
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$username = "root"; // Your DB username
-$password = "";     // Your DB password
+$db_username = "root"; // Your DB username (renamed for clarity)
+$db_password = "";     // Your DB password (renamed for clarity)
 $database = "ABC_DB"; // Your DB name
 $pdo = null;
 $dbError = '';
-$userFirstName = 'Guest'; // Default greeting (Will be updated if DB fetch succeeds)
+$userFirstName = 'User'; // Default greeting (Will be updated if DB fetch succeeds)
 
 // --- Define statuses ---
 $currentStatuses = ['Pending', 'Processing', 'Shipped'];
@@ -32,10 +64,9 @@ $historyStatuses = ['Delivered', 'Cancelled'];
 $currentOrders = [];
 $historyOrders = [];
 
-$user_id = $_SESSION['user_id']; // Get logged-in user ID
+$user_id = $_SESSION['user_id']; // Get logged-in user ID (confirmed UserTypeID 2)
 
 // --- Define Page Categories and Icons for Sidenav (Needed before including nav) ---
-// Ensure these are defined correctly for userNav.php
 $categories = [
     "Action Camera" => "page1.php",
     "Digital Camera" => "page2.php",
@@ -53,7 +84,7 @@ $category_icons = [
     "Accessories" => "bi bi-box",
     "Default" => "bi bi-tag-fill"
 ];
-$currentPage = basename($_SERVER['PHP_SELF']); // Should be userOrders.php
+$currentPage = basename($_SERVER['PHP_SELF']);
 
 // --- Connect to Database & Fetch Orders ---
 try {
@@ -64,81 +95,79 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,
     ];
-    $pdo = new PDO($dsn, $username, $password, $options);
+    $pdo = new PDO($dsn, $db_username, $db_password, $options);
 
     // --- Fetch User's First Name for Greeting (Needed for Nav) ---
-    // This assumes userNav.php uses $userFirstName
     try {
         $stmtName = $pdo->prepare("SELECT First_name FROM Users WHERE UserID = :userId LIMIT 1");
         $stmtName->bindParam(':userId', $user_id, PDO::PARAM_INT);
         $stmtName->execute();
         $fetchedName = $stmtName->fetchColumn();
-        // Use fetched name, fallback to username, fallback to 'User'
         $userFirstName = $fetchedName ? htmlspecialchars($fetchedName, ENT_QUOTES, 'UTF-8') : htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
     } catch (PDOException $nameError) {
         error_log("Error fetching user first name (Orders Page - UserID: {$user_id}): " . $nameError->getMessage());
-        $userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8'); // Fallback gracefully
+        $userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
     }
 
     // --- Fetch Current Orders ---
-    $inPlaceholdersCurrent = implode(',', array_fill(0, count($currentStatuses), '?'));
-    $sqlCurrent = "
-        SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
-        FROM Orders
-        WHERE UserID = ? AND OrderStatus IN ($inPlaceholdersCurrent)
-        ORDER BY OrderDate DESC";
-    $stmtCurrent = $pdo->prepare($sqlCurrent);
-    $paramsCurrent = array_merge([$user_id], $currentStatuses);
-    $stmtCurrent->execute($paramsCurrent);
-    $currentOrders = $stmtCurrent->fetchAll();
+    if (!empty($currentStatuses)) { // Ensure array is not empty before creating IN clause
+        $inPlaceholdersCurrent = implode(',', array_fill(0, count($currentStatuses), '?'));
+        $sqlCurrent = "
+            SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
+            FROM Orders
+            WHERE UserID = ? AND OrderStatus IN ($inPlaceholdersCurrent)
+            ORDER BY OrderDate DESC";
+        $stmtCurrent = $pdo->prepare($sqlCurrent);
+        $paramsCurrent = array_merge([$user_id], $currentStatuses);
+        $stmtCurrent->execute($paramsCurrent);
+        $currentOrders = $stmtCurrent->fetchAll();
+    }
+
 
     // --- Fetch Order History ---
-    $inPlaceholdersHistory = implode(',', array_fill(0, count($historyStatuses), '?'));
-    $sqlHistory = "
-        SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
-        FROM Orders
-        WHERE UserID = ? AND OrderStatus IN ($inPlaceholdersHistory)
-        ORDER BY OrderDate DESC";
-    $stmtHistory = $pdo->prepare($sqlHistory);
-    $paramsHistory = array_merge([$user_id], $historyStatuses);
-    $stmtHistory->execute($paramsHistory);
-    $historyOrders = $stmtHistory->fetchAll();
+    if (!empty($historyStatuses)) { // Ensure array is not empty
+        $inPlaceholdersHistory = implode(',', array_fill(0, count($historyStatuses), '?'));
+        $sqlHistory = "
+            SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
+            FROM Orders
+            WHERE UserID = ? AND OrderStatus IN ($inPlaceholdersHistory)
+            ORDER BY OrderDate DESC";
+        $stmtHistory = $pdo->prepare($sqlHistory);
+        $paramsHistory = array_merge([$user_id], $historyStatuses);
+        $stmtHistory->execute($paramsHistory);
+        $historyOrders = $stmtHistory->fetchAll();
+    }
 
 } catch (PDOException $e) {
     $dbError = "Database Connection or Query Failed: " . $e->getMessage();
     error_log("User Orders Page DB Error (User ID: $user_id): " . $e->getMessage());
-    // Clear arrays on error
     $currentOrders = [];
     $historyOrders = [];
-    $pdo = null; // Ensure PDO object is null on error
+    $pdo = null;
 }
 
 // --- Include Navigation ---
-// *** CRITICAL: This file should output the start of the HTML, including <head> and opening <body> tag ***
-// *** Verify the filename: userNav.php or customerNav.php? ***
 require 'userNav.php';
-// ****************************************************************************************************
-
-// --- Main Page Content Starts Here ---
-// Note: The <!DOCTYPE>, <html>, <head>, and opening <body> tags that were here previously have been removed
-// because they are assumed to be generated by the 'userNav.php' include file.
-// Ensure that 'userNav.php' includes necessary CSS/JS links (like Bootstrap, DataTables CSS).
+// userNav.php is assumed to output DOCTYPE, head, opening body, header, sidenav.
 ?>
 
-<div class="main"> <?php /* Assuming .main container is started in userNav.php or similar */ ?>
+<div class="main">
     <div style="text-align: center;"><h2>My Orders</h2></div>
 
-    <div class="container-fluid mt-4"> <?php /* Using container-fluid for potentially wider tables */ ?>
+    <div class="container-fluid mt-4">
         <div id="messageArea">
-            <?php if (!empty($dbError)): ?>
-                <div class='alert alert-danger' role='alert'><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?></div>
+            <?php if (!empty($dbError) && !$pdo): ?>
+                <div class='alert alert-danger fw-bold' role='alert'>
+                    <i class="bi bi-exclamation-octagon-fill"></i> Database Connection Error: <?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?><br>
+                    Your orders cannot be loaded at this time. Please try again later.
+                </div>
+            <?php elseif (!empty($dbError)): ?>
+                 <div class='alert alert-warning' role='alert'><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
-            <?php // Add flash message display logic here if needed (e.g., for cancellations) ?>
         </div>
 
-        <?php if (!$pdo && !empty($dbError)): // Show DB error if connection failed ?>
-            <div class='alert alert-warning text-center' role='alert'>Cannot load order history due to a database connection issue. Please try again later.</div>
-        <?php else: // Proceed to show tables (even if empty) if connection was okay ?>
+        <?php if (!$pdo && !empty($dbError)): // Show DB error if connection failed before tables ?>
+            <?php else: // Proceed to show tables (even if empty) if connection was okay or error was query-related ?>
 
             <h3 class="table-section-header"><i class="bi bi-truck"></i> Current Orders</h3>
             <div class="table-container mb-5 shadow-sm bg-white rounded p-3">
@@ -151,13 +180,13 @@ require 'userNav.php';
                                 <th class="text-end">Total Amount</th>
                                 <th>Payment Method</th>
                                 <th>Status</th>
-                                <th class="no-sort text-center">Action</th> </tr>
+                                <th class="no-sort text-center">Action</th>
+                            </tr>
                         </thead>
                         <tbody>
                             <?php if (!empty($currentOrders)): ?>
                                 <?php foreach ($currentOrders as $order): ?>
                                     <?php
-                                        // Status Class Logic
                                         $statusClass = 'status-unknown';
                                         $statusText = strtolower($order['OrderStatus'] ?? 'unknown');
                                         if ($statusText === 'pending') $statusClass = 'status-pending';
@@ -178,10 +207,6 @@ require 'userNav.php';
                                     </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
-                            <?php
-                                // *** REMOVED the manual "No current orders" row with colspan ***
-                                // DataTables will use the 'language.emptyTable' setting if the loop generates no rows.
-                            ?>
                         </tbody>
                     </table>
                 </div>
@@ -198,13 +223,13 @@ require 'userNav.php';
                                 <th class="text-end">Total Amount</th>
                                 <th>Payment Method</th>
                                 <th>Final Status</th>
-                                <th class="no-sort text-center">Action</th> </tr>
+                                <th class="no-sort text-center">Action</th>
+                            </tr>
                         </thead>
                         <tbody>
                             <?php if (!empty($historyOrders)): ?>
                                 <?php foreach ($historyOrders as $order): ?>
                                     <?php
-                                        // Status Class Logic
                                         $statusClass = 'status-unknown';
                                         $statusText = strtolower($order['OrderStatus'] ?? 'unknown');
                                         if ($statusText === 'delivered') $statusClass = 'status-delivered';
@@ -224,43 +249,35 @@ require 'userNav.php';
                                     </tr>
                                 <?php endforeach; ?>
                              <?php endif; ?>
-                             <?php
-                                // *** REMOVED the manual "No past orders" row with colspan ***
-                                // DataTables will use the 'language.emptyTable' setting if the loop generates no rows.
-                            ?>
                         </tbody>
                     </table>
                 </div>
             </div>
-
-        <?php endif; // End outer if/else for DB connection check ?>
-
-    </div> </div> <?php
-// Footer should ideally be included within userNav.php or a separate footer include
-// If userNav.php doesn't include the closing body/html tags and footer, add them here.
-// Example: require 'userFooter.php';
+        <?php endif; ?>
+    </div>
+</div>
+<?php
+// Assuming userNav.php or a separate footer include handles the closing </body> and </html>
 ?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script> <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
 <script>
     $(document).ready(function() {
-        // Auto-hide alerts
         setTimeout(function() {
-            $('#messageArea .alert').fadeOut('slow');
-        }, 5000); // Increased duration slightly
+            $('#messageArea .alert').fadeOut('slow', function() { $(this).remove(); });
+        }, 5000);
 
-        // Common DataTable options
         const dataTableOptions = {
              "pageLength": 10,
-             "order": [[ 1, 'desc' ]], // Default sort by Date Placed (column index 1) descending
+             "order": [[ 1, 'desc' ]],
              "columnDefs": [
-                 // Target the last column (index 5) using 0-based indexing
-                 { "orderable": false, "targets": 5 }
+                 { "orderable": false, "targets": 5 } // Last column (Action)
               ],
-             "language": { // Example language options
+             "language": {
                 "search": "Filter:",
                 "lengthMenu": "Show _MENU_ entries",
                 "info": "Showing _START_ to _END_ of _TOTAL_ orders",
@@ -268,28 +285,25 @@ require 'userNav.php';
                 "infoFiltered": "(filtered from _MAX_ total orders)",
                 "paginate": { "first": "First", "last": "Last", "next": "Next", "previous": "Previous" },
                 "zeroRecords": "No matching orders found",
-                // Custom empty messages defined here will be shown automatically
-                "emptyTable": "No orders available in this section." // Generic, DataTables will use this if tbody is empty
+                "emptyTable": "No orders available in this section."
             }
         };
 
         try {
-             // Initialize Current Orders Table
              if ($.fn.dataTable && document.getElementById('currentOrdersTable')) {
                  $('#currentOrdersTable').DataTable({
-                     ...dataTableOptions, // Use common options
-                     language: { // Override emptyTable message specifically
+                     ...dataTableOptions,
+                     language: {
                         ...dataTableOptions.language,
                         emptyTable: "You have no current orders (Pending, Processing, or Shipped)."
                      }
                  });
              }
 
-             // Initialize History Orders Table
              if ($.fn.dataTable && document.getElementById('historyOrdersTable')) {
                   $('#historyOrdersTable').DataTable({
-                      ...dataTableOptions, // Use common options
-                      language: { // Override emptyTable message specifically
+                      ...dataTableOptions,
+                      language: {
                          ...dataTableOptions.language,
                          emptyTable: "You have no past orders (Delivered or Cancelled)."
                       }
@@ -302,12 +316,8 @@ require 'userNav.php';
     });
 </script>
 
-<?php
-// Include closing body and html tags IF they are not in userNav.php or a footer include
-// If userNav.php includes everything up to </footer>, these might be needed:
-// echo "</body></html>";
-?>
-
+</body>
+</html>
 <?php
 // Close connection if it was opened
 if ($pdo) {

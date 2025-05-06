@@ -1,5 +1,32 @@
 <?php
-session_start(); // Start session for potential future use (e.g., flash messages on redirect)
+session_start(); // Start session
+
+// ---- ADDED: Redirect if already logged in ----
+if (isset($_SESSION['user_id'])) {
+    // User is already logged in. Determine where to redirect them.
+    $redirect_message = "message=AlreadyLoggedIn";
+    if (isset($_SESSION['user_type_id'])) {
+        if ($_SESSION['user_type_id'] == 1) { // Assuming 1 is Admin
+            header("Location: adminHome.php?" . $redirect_message);
+            exit();
+        } elseif ($_SESSION['user_type_id'] == 2) { // Assuming 2 is the standard customer/page1 user
+            header("Location: page1.php?" . $redirect_message);
+            exit();
+        } else {
+            // For any other logged-in user type without a specific dashboard,
+            // you might send them to a generic home page or back to signIn if appropriate.
+            // For now, let's send them to signIn with a message.
+            header("Location: signIn.php?message=AlreadyLoggedInUnknownRole");
+            exit();
+        }
+    } else {
+        // If user_id is set but user_type_id is missing (shouldn't ideally happen),
+        // it's safer to redirect to logout or login.
+        header("Location: signIn.php?error=SessionIncomplete");
+        exit();
+    }
+}
+// ---- END OF ADDED SECTION ----
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
@@ -12,7 +39,7 @@ $formError = ''; // For displaying form validation/duplicate errors
 $formValues = []; // To re-populate form on error
 
 // ** Define the UserTypeID for new customer signups **
-// IMPORTANT: Verify this ID matches the 'Customer' role in your UserTypes table
+// This ensures only UserTypeID 2 is created via this form.
 $customerUserTypeId = 2;
 
 try {
@@ -45,37 +72,39 @@ try {
         $barangay = trim($_POST['barangay'] ?? '');
         $city = trim($_POST['city'] ?? '');
         $province = trim($_POST['province'] ?? '');
-        $zipcode = trim(filter_input(INPUT_POST, 'zipcode', FILTER_SANITIZE_STRING)); // Keep as string
+        $zipcode = trim(filter_input(INPUT_POST, 'zipcode', FILTER_SANITIZE_NUMBER_INT)); // Sanitize as number but keep as string for leading zeros if necessary for DB
 
         // --- Server-side Validation ---
         if (empty($first)) $formError = 'First Name is required.';
         elseif (empty($last)) $formError = 'Last Name is required.';
         elseif (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) $formError = 'Valid Email is required.';
         elseif (empty($username)) $formError = 'Username is required.';
+        elseif (!preg_match('/^[a-zA-Z0-9_]{3,30}$/', $username)) $formError = 'Username must be 3-30 characters and contain only letters, numbers, and underscores.';
         elseif (empty($raw_password)) $formError = 'Password is required.';
         elseif (strlen($raw_password) < 6) $formError = 'Password must be at least 6 characters.';
-        elseif ($raw_password !== $confirm_password) $formError = 'Passwords do not match.'; // Check password confirmation
+        elseif ($raw_password !== $confirm_password) $formError = 'Passwords do not match.';
         elseif (empty($contact)) $formError = 'Contact number is required.';
-        elseif (!empty($dob)) { // Validate date format only if provided
+        elseif (!preg_match('/^(09|\+639)\d{9}$/', $contact)) $formError = 'Invalid Philippine mobile number format (e.g., 09xxxxxxxxx or +639xxxxxxxxx).';
+        elseif (!empty($dob)) {
             $d = DateTime::createFromFormat('Y-m-d', $dob);
             if (!$d || $d->format('Y-m-d') !== $dob) {
                  $formError = 'Invalid Date of Birth format (use YYYY-MM-DD).';
+            } elseif ($d > new DateTime()) {
+                 $formError = 'Date of Birth cannot be in the future.';
             }
-        } // Note: Removed 'required' check for DOB based on schema allowing NULL
+        }
         elseif (empty($street)) $formError = 'Street Address is required.';
         elseif (empty($barangay)) $formError = 'Barangay is required.';
         elseif (empty($city)) $formError = 'City is required.';
         elseif (empty($province)) $formError = 'Province is required.';
         elseif (empty($zipcode) || !preg_match('/^\d{4,10}$/', $zipcode)) $formError = 'Valid Zip Code (4-10 digits) is required.';
-        // Add more specific validation (e.g., username format) if needed
+
 
         // --- Check for Duplicates (Only if basic validation passed) ---
         if (empty($formError)) {
             try {
-                // Check against the Users table
-                $check_sql = "SELECT Email, Username, Contact_number FROM Users WHERE Email = :email OR Username = :username OR Contact_number = :contact LIMIT 1"; // FIXED: Users table
+                $check_sql = "SELECT Email, Username, Contact_number FROM Users WHERE Email = :email OR Username = :username OR Contact_number = :contact LIMIT 1";
                 $stmt_check = $pdo->prepare($check_sql);
-                // Use different value for contact check if empty to avoid matching NULLs accidentally
                 $contactCheckValue = !empty($contact) ? $contact : uniqid('__no_match__', true);
                 $stmt_check->execute([
                     ':email' => $email,
@@ -88,11 +117,10 @@ try {
                     $duplicate_fields = [];
                     if ($duplicate['Email'] === $email) $duplicate_fields[] = "Email";
                     if ($duplicate['Username'] === $username) $duplicate_fields[] = "Username";
-                    // Only report contact duplicate if a non-empty contact was submitted and matched
                     if (!empty($contact) && isset($duplicate['Contact_number']) && $duplicate['Contact_number'] === $contact) {
                          $duplicate_fields[] = "Contact Number";
                     }
-                    if (!empty($duplicate_fields)) { // Check if any field actually matched
+                    if (!empty($duplicate_fields)) {
                         $field_list = implode(" / ", $duplicate_fields);
                         $formError = "$field_list already exists. Please use different information or sign in.";
                     }
@@ -106,39 +134,35 @@ try {
         // --- Process Insertion (Only if validation passed and no duplicates) ---
         if (empty($formError)) {
             try {
-                $pdo->beginTransaction(); // Start transaction
+                $pdo->beginTransaction();
 
-                // Hash the password securely
                 $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
                 if ($hashed_password === false) {
-                    // This should rarely fail if PHP hashing setup is correct
                     throw new Exception("Password hashing failed internally.");
                 }
 
-                // Insert into Users table (using correct columns)
-                $insert_user = "INSERT INTO Users (UserTypeID, First_name, Last_name, Email, Password_hash, Username, Contact_number, Date_of_birth, IsActive)
-                                VALUES (:user_type_id, :first, :last, :email, :password_hash, :username, :contact, :dob, TRUE)"; // FIXED: Users, Password_hash, added UserTypeID, IsActive=TRUE
+                $insert_user = "INSERT INTO Users (UserTypeID, First_name, Last_name, Email, Password_hash, Username, Contact_number, Date_of_birth, IsActive, DateRegistered)
+                                VALUES (:user_type_id, :first, :last, :email, :password_hash, :username, :contact, :dob, TRUE, NOW())";
                 $user_stmt = $pdo->prepare($insert_user);
                 $user_inserted = $user_stmt->execute([
-                    ':user_type_id' => $customerUserTypeId, // Set the user type
+                    ':user_type_id' => $customerUserTypeId,
                     ':first' => $first,
                     ':last' => $last,
                     ':email' => $email,
-                    ':password_hash' => $hashed_password, // Use the correct parameter name
+                    ':password_hash' => $hashed_password,
                     ':username' => $username,
-                    ':contact' => $contact ?: null, // Store NULL if empty
-                    ':dob' => $dob ?: null // Store NULL if empty
+                    ':contact' => $contact ?: null,
+                    ':dob' => $dob ?: null
                 ]);
 
                 if ($user_inserted) {
-                    $user_id = $pdo->lastInsertId(); // Get the new UserID
+                    $user_id = $pdo->lastInsertId();
 
-                    // Insert into AddressTable (using correct UserID column)
                     $insert_address = "INSERT INTO AddressTable (UserID, Street_Address, Barangay, City, Province, Zip_code)
-                                       VALUES (:user_id, :street, :barangay, :city, :province, :zipcode)"; // FIXED: UserID
+                                       VALUES (:user_id, :street, :barangay, :city, :province, :zipcode)";
                     $addr_stmt = $pdo->prepare($insert_address);
                     $address_inserted = $addr_stmt->execute([
-                        ':user_id' => $user_id, // Use the newly inserted UserID
+                        ':user_id' => $user_id,
                         ':street' => $street,
                         ':barangay' => $barangay,
                         ':city' => $city,
@@ -147,21 +171,18 @@ try {
                     ]);
 
                     if ($address_inserted) {
-                        $pdo->commit(); // Commit transaction only if BOTH inserts succeed
+                        $pdo->commit();
 
-                        // Automatically log the user in after successful signup
-                        session_regenerate_id(true); // Enhance security
-                        $_SESSION['user_id'] = $user_id; // Use the correct key UserID
+                        session_regenerate_id(true);
+                        $_SESSION['user_id'] = $user_id;
                         $_SESSION['username'] = $username;
-                        $_SESSION['user_type_id'] = $customerUserTypeId; // Store user type
+                        $_SESSION['user_type_id'] = $customerUserTypeId;
 
-                        // Optional: Set a success flash message for the next page
                         $_SESSION['signup_success'] = "Account created successfully! Welcome, " . htmlspecialchars($first) . "!";
 
-                        header("Location: page1.php"); // Redirect to user dashboard/home
+                        header("Location: page1.php"); // Redirect to user's designated page (page1 for type 2)
                         exit();
                     } else {
-                        // If address insert fails (less likely with correct schema)
                         throw new Exception("User account created, but failed to save address information.");
                     }
                 } else {
@@ -170,25 +191,21 @@ try {
 
             } catch (Exception $e) {
                  if ($pdo->inTransaction()) {
-                     $pdo->rollBack(); // Rollback on any error during transaction
+                     $pdo->rollBack();
                  }
                  error_log("Sign Up Insertion/Transaction Error: " . $e->getMessage());
-                 // Improve user message slightly
-                 if (stripos($e->getMessage(), 'duplicate entry') !== false) {
+                 if (stripos($e->getMessage(), 'duplicate entry') !== false || ($e instanceof PDOException && isset($e->errorInfo[1]) && $e->errorInfo[1] == 1062)) { // Check for PDO specific duplicate error code too
                      $formError = "An account with that email, username, or contact number might already exist.";
                  } else {
                      $formError = "Registration failed due to a server error. Please try again later.";
-                     // $formError = "Registration failed: " . $e->getMessage(); // Option: show specific error (less user-friendly)
                  }
-                 // Keep $formValues populated to redisplay form with user's input
             }
-        } // End if empty($formError) for insertion block
-    } // End if POST
+        }
+    }
 
 } catch (PDOException $e) {
     $dbError = "Database Connection failed. Please check configuration or contact support.";
     error_log("Sign Up DB Connection Error: " . $e->getMessage());
-    // Prevent form submission if DB connection fails outright
 }
 ?>
 <!DOCTYPE html>
@@ -197,8 +214,11 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Sign Up - ABC|DB</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"> <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"> <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link rel="stylesheet" href="css/signUp.css"> </head>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <link rel="icon" type="image/png" href="pics/whitelogo.png">
+    <link rel="stylesheet" href="css/signUp.css">
+</head>
 <body class="bg-body-tertiary">
 
     <div class="container">
@@ -227,8 +247,16 @@ try {
                                 <i class="bi bi-exclamation-octagon-fill me-2"></i><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?>
                             </div>
                         <?php endif; ?>
+                        <?php if (isset($_SESSION['signup_success'])): ?>
+                            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                                <?= htmlspecialchars($_SESSION['signup_success'], ENT_QUOTES, 'UTF-8') ?>
+                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                            <?php unset($_SESSION['signup_success']); // Clear the message after displaying ?>
+                        <?php endif; ?>
 
-                        <form action="signUp.php" method="POST" class="needs-validation" novalidate>
+
+                        <form action="<?= htmlspecialchars($_SERVER["PHP_SELF"]); ?>" method="POST" class="needs-validation" novalidate>
                              <div class="row g-3">
 
                                 <h5 class="form-section-title col-12">User Information</h5>
@@ -245,11 +273,11 @@ try {
                                 </div>
                                 <div class="col-md-6">
                                      <label for="dob" class="form-label">Date of Birth</label>
-                                     <input type="date" id="dob" name="dob" class="form-control" value="<?= htmlspecialchars($formValues['dob'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                     <input type="date" id="dob" name="dob" class="form-control" value="<?= htmlspecialchars($formValues['dob'] ?? '', ENT_QUOTES, 'UTF-8') ?>" max="<?= date('Y-m-d'); // Prevent future dates ?>">
                                      <div class="invalid-feedback">Please enter a valid date of birth.</div>
                                 </div>
                                 <div class="col-md-6">
-                                     <label for="contact_number" class="form-label">Contact Number (e.g., 09xxxxxxxxx)</label>
+                                     <label for="contact_number" class="form-label">Contact Number</label>
                                      <input type="tel" id="contact_number" name="contact_number" class="form-control" required pattern="^(09|\+639)\d{9}$" title="Philippine Mobile Number (e.g., 09171234567 or +639171234567)" value="<?= htmlspecialchars($formValues['contact_number'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                      <div class="invalid-feedback">Please enter a valid PH mobile number (e.g., 09171234567).</div>
                                 </div>
@@ -264,8 +292,8 @@ try {
                                 </div>
                                  <div class="col-md-6">
                                     <label for="username" class="form-label">Username</label>
-                                    <input type="text" id="username" name="username" class="form-control" required maxlength="50" pattern="^[a-zA-Z0-9_]+$" title="Username can only contain letters, numbers, and underscores." value="<?= htmlspecialchars($formValues['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
-                                    <div class="invalid-feedback">Please choose a valid username (letters, numbers, underscore only).</div>
+                                    <input type="text" id="username" name="username" class="form-control" required maxlength="50" pattern="^[a-zA-Z0-9_]{3,30}$" title="Username must be 3-30 characters: letters, numbers, and underscores only." value="<?= htmlspecialchars($formValues['username'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                                    <div class="invalid-feedback">Username must be 3-30 characters (letters, numbers, underscore).</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="password" class="form-label">Password</label>
@@ -276,7 +304,7 @@ try {
                                 <div class="col-md-6">
                                      <label for="confirm_password" class="form-label">Confirm Password</label>
                                      <input type="password" id="confirm_password" name="confirm_password" class="form-control" required minlength="6">
-                                      <div class="invalid-feedback">Please confirm your password.</div>
+                                      <div class="invalid-feedback">Please confirm your password, or passwords do not match.</div>
                                       </div>
 
                                 <h5 class="form-section-title col-12 mt-4">Address</h5>
@@ -308,11 +336,12 @@ try {
                                 </div>
 
                                 <div class="col-12 mt-4">
-                                    <button type="submit" class="btn btn-success w-100 btn-lg" <?= !$pdo ? 'disabled' : '' ?>>
+                                    <button type="submit" class="btn btn-success w-100 btn-lg" <?= !$pdo || !empty($dbError) ? 'disabled' : '' // Also disable if initial DB connection failed ?>>
                                         Create Account
                                     </button>
                                 </div>
-                             </div> </form>
+                             </div>
+                        </form>
 
                         <hr class="my-4">
 
@@ -322,8 +351,13 @@ try {
                              | <a href="Home2.php" class="btn btn-link btn-sm">Back to Home</a>
                         </div>
 
-                    </div> </div> <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?= date("Y"); ?> ABC|DB</p>
-            </div> </div> </div> <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+                    </div>
+                </div>
+                <p class="mt-4 mb-3 text-body-secondary text-center">&copy; <?= date("Y"); ?> ABC|DB</p>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <script>
       // Standard Bootstrap validation script (IIFE)
@@ -332,16 +366,15 @@ try {
         const forms = document.querySelectorAll('.needs-validation')
         Array.from(forms).forEach(form => {
           form.addEventListener('submit', event => {
-            // Add custom password match validation
             const password = form.querySelector('#password');
             const confirmPassword = form.querySelector('#confirm_password');
+
             if (password && confirmPassword && password.value !== confirmPassword.value) {
-                 confirmPassword.setCustomValidity('Passwords do not match.'); // Set error
+                 confirmPassword.setCustomValidity('Passwords do not match.');
             } else if (confirmPassword) {
-                 confirmPassword.setCustomValidity(''); // Clear error if they match
+                 confirmPassword.setCustomValidity(''); // Clear if they match or one is empty (handled by 'required')
             }
 
-            // Proceed with standard Bootstrap validation
             if (!form.checkValidity()) {
               event.preventDefault()
               event.stopPropagation()
@@ -350,26 +383,25 @@ try {
           }, false)
         })
 
-         // Clear password match validity on input change for confirm password
         const confirmPasswordInput = document.getElementById('confirm_password');
-        if(confirmPasswordInput) {
-            confirmPasswordInput.addEventListener('input', () => {
-                confirmPasswordInput.setCustomValidity(''); // Clear custom error on input
-            });
-        }
         const passwordInput = document.getElementById('password');
-         if(passwordInput && confirmPasswordInput) {
-             passwordInput.addEventListener('input', () => {
-                 // If confirm password already has a value, trigger its validation check again
-                 if (confirmPasswordInput.value !== '') {
-                     if (passwordInput.value !== confirmPasswordInput.value) {
-                         confirmPasswordInput.setCustomValidity('Passwords do not match.');
-                     } else {
-                         confirmPasswordInput.setCustomValidity('');
-                     }
-                 }
-             });
-         }
+
+        function validatePasswordMatch() {
+            if (passwordInput && confirmPasswordInput) {
+                if (passwordInput.value !== confirmPasswordInput.value && confirmPasswordInput.value !== '') {
+                    confirmPasswordInput.setCustomValidity('Passwords do not match.');
+                } else {
+                    confirmPasswordInput.setCustomValidity('');
+                }
+            }
+        }
+
+        if(confirmPasswordInput) {
+            confirmPasswordInput.addEventListener('input', validatePasswordMatch);
+        }
+        if(passwordInput) {
+            passwordInput.addEventListener('input', validatePasswordMatch);
+        }
 
       })()
     </script>

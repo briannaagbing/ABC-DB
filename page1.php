@@ -1,6 +1,52 @@
 <?php
 session_start(); // Start session at the very top
 
+// --- BEGIN ACCESS CONTROL ---
+$requiredUserTypeId = 2; // UserTypeID allowed to view this page
+$adminUserTypeId = 1;    // UserTypeID for admins (for specific redirection)
+
+// Check 1: Is the user logged in at all? (user_id and user_type_id should be set)
+if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_type_id'])) {
+    // User is not logged in.
+    // Check if this is an AJAX fetch request.
+    if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
+        http_response_code(401); // Unauthorized
+        echo json_encode(['error' => 'Authentication required. Please log in to access this content.']);
+        exit;
+    }
+    // For regular page requests, redirect to the login page.
+    header("Location: signIn.php?error=LoginRequiredForPage"); // You can make the error more specific
+    exit();
+}
+
+// Check 2: Is the logged-in user of the correct type?
+if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
+    // User is logged in, but does not have the required UserTypeID.
+    // Check if this is an AJAX fetch request.
+    if (isset($_GET['fetch']) && $_GET['fetch'] === 'true') {
+        http_response_code(403); // Forbidden
+        echo json_encode(['error' => 'Access Denied. You do not have the necessary permissions to view this content.']);
+        exit;
+    }
+
+    // For regular page requests, redirect based on their actual role.
+    if ((int)$_SESSION['user_type_id'] === $adminUserTypeId) {
+        // If the user is an admin, redirect them to their dashboard.
+        header("Location: adminHome.php?error=AccessDeniedToUserPage");
+        exit();
+    } else {
+        // For any other authenticated but unauthorized user type,
+        // redirect to the login page with an access denied error.
+        // Optionally, you could log them out here if this scenario implies a problem:
+        // session_unset(); session_destroy();
+        header("Location: signIn.php?error=AccessDeniedRole");
+        exit();
+    }
+}
+// --- END ACCESS CONTROL ---
+// If the script reaches this point, the user is logged in and has UserTypeID = 2.
+
+
 // --- Page Specific Configuration ---
 $category_id = 1; // Specific to this page (Action Cameras)
 $category_name = "Action Cameras"; // Specific name for this page
@@ -8,7 +54,9 @@ $pageTitle = "ABC|DB - " . $category_name; // Dynamic title for <title> tag
 
 // --- Configuration & DB Connection (Common) ---
 $host = "localhost"; $username = "root"; $password = ""; $database = "ABC_DB";
-$pdo = null; $dbError = ''; $products = []; $userFirstName = 'Guest'; $userId = $_SESSION['user_id'] ?? null; // Define userId early
+$pdo = null; $dbError = ''; $products = []; $userFirstName = 'Guest';
+// $userId is now reliably set if we passed access control, or it's irrelevant if access was denied.
+$userId = $_SESSION['user_id'];
 
 // --- Sidenav Data (Define BEFORE including nav) ---
 $categories = [ "Action Camera" => "page1.php", "Digital Camera" => "page2.php", "Film Camera" => "page3.php", "Professional Camera" => "page4.php", "Studio and Broadcast" => "page5.php", "Accessories" => "page6.php" ];
@@ -23,24 +71,22 @@ try {
     $pdo = new PDO($dsn, $username, $password, $options);
 
     // --- Fetch User's First Name if Logged In (Needed for Nav) ---
-    if ($userId) { // Check if userId is set
-        try {
-            $stmtName = $pdo->prepare("SELECT First_name FROM Users WHERE UserID = :userId LIMIT 1");
-            $stmtName->bindParam(':userId', $userId, PDO::PARAM_INT); // Use $userId defined earlier
-            $stmtName->execute();
-            $fetchedName = $stmtName->fetchColumn();
-            // Use fetched name, fallback to session username or 'User'
-            $userFirstName = $fetchedName ? htmlspecialchars($fetchedName, ENT_QUOTES, 'UTF-8') : htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
-        } catch (PDOException $nameError) {
-            error_log("Error fetching user first name (UserID: {$userId}): " . $nameError->getMessage());
-            $userFirstName = htmlspecialchars($_SESSION['username'] ?? 'Guest', ENT_QUOTES, 'UTF-8'); // Fallback
-        }
-    } else {
-         $userFirstName = 'Guest'; // Ensure Guest if not logged in
+    // This will only run for authorized users (UserTypeID = 2) due to the access control above.
+    try {
+        $stmtName = $pdo->prepare("SELECT First_name FROM Users WHERE UserID = :userId LIMIT 1");
+        $stmtName->bindParam(':userId', $userId, PDO::PARAM_INT);
+        $stmtName->execute();
+        $fetchedName = $stmtName->fetchColumn();
+        $userFirstName = $fetchedName ? htmlspecialchars($fetchedName, ENT_QUOTES, 'UTF-8') : htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
+    } catch (PDOException $nameError) {
+        error_log("Error fetching user first name (UserID: {$userId}): " . $nameError->getMessage());
+        $userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8'); // Fallback using session username
     }
+
 
     // --- Fetch Products Logic (For this specific page) ---
     // Determine if it's an AJAX fetch request for search results
+    // $isFetchRequest is defined here, after access control has already checked $_GET['fetch']
     $isFetchRequest = isset($_GET['fetch']) && $_GET['fetch'] === 'true';
 
     // Base SQL (adjust table/column names if different)
@@ -74,43 +120,40 @@ try {
     $products = $stmt->fetchAll();
 
     // Handle AJAX fetch request specifically
+    // This will only be reached if the user is authorized.
     if ($isFetchRequest) {
         header('Content-Type: application/json');
-        // Prepare image data for JSON response
         foreach ($products as &$p) {
              $p['PrimaryImageURL'] = $p['PrimaryImageURL'] ?? 'placeholder.png';
              $allImageUrls = $p['AllImageURLs'] ?? '';
-             // Ensure it's an array, filter empty values
              $p['ImageArray'] = array_values(array_filter(array_map('trim', explode(',', $allImageUrls))));
         }
-        unset($p); // Unset reference
+        unset($p);
         echo json_encode($products);
-        exit; // Stop execution for AJAX requests
+        exit;
     }
 
 } catch (PDOException $e) {
     $dbError = "Database Connection or Query Failed: " . $e->getMessage();
     error_log("Product Page DB Error (Cat ID: $category_id): [" . $e->getCode() . "] " . $e->getMessage());
-    // Add specific checks for common errors if helpful
     if (preg_match('/Unknown column|table.*?doesn\'t exist/i', $e->getMessage())) {
         $dbError .= "<br><b>Note:</b> Schema mismatch? Verify table/column names.";
     }
-    // Handle AJAX error response
-     if (isset($isFetchRequest) && $isFetchRequest) { // Check if defined
-          http_response_code(500); echo json_encode(["error" => "Could not retrieve product data."]); exit;
+    // This AJAX error handling will only be triggered by DB errors for *authorized* users.
+    // Unauthorized AJAX has already been exited by access control.
+     if (isset($isFetchRequest) && $isFetchRequest) {
+          http_response_code(500); echo json_encode(["error" => "Could not retrieve product data due to a server issue."]); exit;
      }
-     $products = []; // Ensure products is empty on error for page load
+     $products = [];
 }
 
 // --- Include Navigation ---
-// All necessary variables ($pdo, $userId, $pageTitle, $currentPage, $categories, etc.)
-// should be defined at this point.
-require 'userNav.php'; // <-- USER NAV (uses $pdo, $userId etc.)
-
+// All necessary variables ($pdo, $userId, $userFirstName, $pageTitle, $currentPage, $categories, etc.)
+// are defined for authorized users.
+require 'userNav.php';
 ?>
 
 <div class="main">
-
     <div style="text-align: center; padding-top: 10px;">
       <h1><?= htmlspecialchars($category_name) ?></h1>
     </div>
@@ -121,11 +164,12 @@ require 'userNav.php'; // <-- USER NAV (uses $pdo, $userId etc.)
         </div>
      <?php endif; ?>
 
-    <div class="container product-grid"> <?php if (empty($products) && empty($dbError)): ?>
+    <div class="container product-grid">
+        <?php if (empty($products) && empty($dbError)): ?>
             <p class="text-center text-muted w-100" style="text-align: center; width: 100%; margin-top: 20px;">No products found in this category.</p>
         <?php elseif (!empty($products)): ?>
             <?php foreach ($products as $p): ?>
-                <?php // Product card generation (ensure paths/variables are correct)
+                <?php
                     $primaryImage = htmlspecialchars($p['PrimaryImageURL'] ?? 'placeholder.png', ENT_QUOTES, 'UTF-8');
                     $allImageUrls = $p['AllImageURLs'] ?? '';
                     $imageArrayForJson = array_values(array_filter(array_map('trim', explode(',', $allImageUrls))));
@@ -134,41 +178,52 @@ require 'userNav.php'; // <-- USER NAV (uses $pdo, $userId etc.)
                     $price = number_format((float)($p['Price'] ?? 0), 2);
                     $dimension = htmlspecialchars($p['Dimension'] ?? '', ENT_QUOTES, 'UTF-8');
                     $features = htmlspecialchars($p['Features'] ?? '', ENT_QUOTES, 'UTF-8');
-                    $productId = htmlspecialchars($p['Product_ID'] ?? '');
+                    $productIdDb = htmlspecialchars($p['Product_ID'] ?? ''); // Renamed to avoid conflict with JS productId
                     $stock = $p['StockQuantity'] ?? 0;
                     $isOutOfStock = $stock <= 0;
                 ?>
-                <div class="card" data-images='<?= $jsonImages; ?>' data-price="<?= htmlspecialchars($p['Price'] ?? 0) ?>" data-dimension="<?= $dimension ?>" data-features="<?= $features ?>" data-product-id="<?= $productId ?>" data-stock="<?= htmlspecialchars($stock) ?>" aria-labelledby="product-title-<?= $productId ?>" tabindex="0">
-                    <img src="pics/<?= $primaryImage; ?>" alt="<?= $productName; ?>" loading="lazy"> <h3 id="product-title-<?= $productId ?>"><?= $productName; ?></h3>
+                <div class="card" data-images='<?= $jsonImages; ?>' data-price="<?= htmlspecialchars($p['Price'] ?? 0) ?>" data-dimension="<?= $dimension ?>" data-features="<?= $features ?>" data-product-id="<?= $productIdDb ?>" data-stock="<?= htmlspecialchars($stock) ?>" aria-labelledby="product-title-<?= $productIdDb ?>" tabindex="0">
+                    <img src="pics/<?= $primaryImage; ?>" alt="<?= $productName; ?>" loading="lazy">
+                    <h3 id="product-title-<?= $productIdDb ?>"><?= $productName; ?></h3>
                     <p class='price'>₱<?= $price; ?></p>
                     <div class="stock-info">
-                        <?php if ($isOutOfStock): ?> <span class="text-danger fw-bold" style="color: #dc3545; font-weight: bold;">Out of Stock</span> <?php else: ?> <span class="text-success" style="color: #198754;">In Stock: <?= htmlspecialchars($stock) ?></span> <?php endif; ?>
+                        <?php if ($isOutOfStock): ?>
+                            <span class="text-danger fw-bold" style="color: #dc3545; font-weight: bold;">Out of Stock</span>
+                        <?php else: ?>
+                            <span class="text-success" style="color: #198754;">In Stock: <?= htmlspecialchars($stock) ?></span>
+                        <?php endif; ?>
                     </div>
-                    <button class="add-to-cart <?= $isOutOfStock ? 'btn-secondary disabled' : 'btn-primary' /* Use BS button classes */ ?>" data-product-id="<?= $productId ?>" aria-label="Add <?= $productName; ?> to Cart" <?= $isOutOfStock ? 'disabled' : '' ?> > Add to Cart </button>
+                    <button class="add-to-cart <?= $isOutOfStock ? 'btn-secondary disabled' : 'btn-primary' ?>" data-product-id="<?= $productIdDb ?>" aria-label="Add <?= $productName; ?> to Cart" <?= $isOutOfStock ? 'disabled' : '' ?> >
+                        Add to Cart
+                    </button>
                 </div>
             <?php endforeach; ?>
         <?php endif; ?>
-    </div> </div> <div id="modal" class="product-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName" style="display: none;">
+    </div>
+</div>
+
+<div id="modal" class="product-modal" role="dialog" aria-modal="true" aria-labelledby="modalProductName" style="display: none;">
     <div id="modal-content">
         <button id="closeModal" class="close-modal-btn" aria-label="Close modal">&times;</button>
         <img id="carouselImage" src="" alt="Product Image" style="max-width: 100%; height: auto; max-height: 40vh; object-fit: contain; margin-bottom: 1rem;">
-        <div id="carousel-controls" style="text-align: center; margin-bottom: 1rem; display: none;"> <button id="prevBtn" class="btn btn-sm btn-outline-secondary me-2" onclick="prevImage()" aria-label="Previous Image"><i class="bi bi-arrow-left-circle"></i> Prev</button>
+        <div id="carousel-controls" style="text-align: center; margin-bottom: 1rem; display: none;">
+            <button id="prevBtn" class="btn btn-sm btn-outline-secondary me-2" onclick="prevImage()" aria-label="Previous Image"><i class="bi bi-arrow-left-circle"></i> Prev</button>
             <button id="nextBtn" class="btn btn-sm btn-outline-secondary" onclick="nextImage()" aria-label="Next Image">Next <i class="bi bi-arrow-right-circle"></i></button>
         </div>
         <div id="modal-details">
              <h4 id="modalProductName" class="mb-3">Product Name</h4>
              <p><strong>Price:</strong> <span id="modalPrice"></span></p>
              <p><strong>Dimension:</strong> <span id="modalDimension"></span></p>
-             <p><strong>Features:</strong> <span id="modalFeatures" style="white-space: pre-wrap;"></span></p> <p><strong>Stock:</strong> <span id="modalStock"></span></p>
+             <p><strong>Features:</strong> <span id="modalFeatures" style="white-space: pre-wrap;"></span></p>
+             <p><strong>Stock:</strong> <span id="modalStock"></span></p>
              <button id="modalAddToCart" class="btn btn-success w-100 mt-3" aria-label="Add selected item to cart">Add to Cart</button>
         </div>
     </div>
 </div>
 
 <?php
-// Footer should be included AFTER the main content and BEFORE the final JS includes
-// If userNav.php includes the footer, this isn't needed. If not, add it here.
-// require 'footer.php'; // Example
+// Footer inclusion (if not in userNav.php)
+// require 'footer.php';
 ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
@@ -188,112 +243,103 @@ require 'userNav.php'; // <-- USER NAV (uses $pdo, $userId etc.)
     const carouselControls = document.getElementById('carousel-controls');
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
-    const searchInput = document.getElementById("searchInput"); // Assumes ID from userNav.php
-    const productContainer = document.querySelector(".main .container.product-grid"); // Target product grid
+    const searchInput = document.getElementById("searchInput");
+    const productContainer = document.querySelector(".main .container.product-grid");
 
     let currentImages = [];
     let currentIndex = 0;
-    let currentProductId = null;
-    let currentProductName = '';
+    let currentProductId = null; // This is for JS context, distinct from PHP's $productIdDb
+    let currentModalProductName = ''; // Renamed to avoid conflict with PHP productName
 
-    // --- Modal Functions ---
-    function openModal(imagesJsonString, price, dimension, features, productId, productName, stock) {
+    function openModal(imagesJsonString, price, dimension, features, productIdFromCard, productNameFromCard, stock) {
         try {
             let imageRelativeUrls = [];
-            // Safely parse JSON
-            if (typeof imagesJsonString === 'string' && imagesJsonString.trim().length > 2) { // Check if likely JSON array/object string
+            if (typeof imagesJsonString === 'string' && imagesJsonString.trim().length > 2) {
                 try { imageRelativeUrls = JSON.parse(imagesJsonString); } catch (e) { console.error("Failed to parse images JSON:", imagesJsonString, e); }
             }
-            if (!Array.isArray(imageRelativeUrls)) imageRelativeUrls = []; // Ensure it's an array
-            imageRelativeUrls = imageRelativeUrls.filter(img => img && typeof img === 'string' && img.trim() !== ''); // Filter empty/invalid entries
+            if (!Array.isArray(imageRelativeUrls)) imageRelativeUrls = [];
+            imageRelativeUrls = imageRelativeUrls.filter(img => img && typeof img === 'string' && img.trim() !== '');
 
-            currentImages = imageRelativeUrls.map(img => `pics/${img.trim()}`); // Add path prefix
+            currentImages = imageRelativeUrls.map(img => `pics/${img.trim()}`);
             currentIndex = 0;
-            currentProductId = productId;
-            currentProductName = productName || 'Product';
+            currentProductId = productIdFromCard; // Use the passed productId
+            currentModalProductName = productNameFromCard || 'Product';
 
-            // Populate modal text content safely
-            modalProductName.textContent = currentProductName;
+            modalProductName.textContent = currentModalProductName;
             modalPrice.textContent = `₱${parseFloat(price || 0).toFixed(2)}`;
             modalDimension.textContent = dimension || 'N/A';
-            modalFeatures.textContent = features || 'N/A'; // Features might contain line breaks, textContent is fine
+            modalFeatures.textContent = features || 'N/A';
 
             const stockNum = parseInt(stock || '0');
             modalStockDisplay.textContent = (stockNum > 0) ? `${stockNum} available` : 'Out of Stock';
             modalStockDisplay.style.color = (stockNum > 0) ? '#198754' : '#dc3545';
-            modalAddToCart.setAttribute('aria-label', `Add ${currentProductName} to cart`);
+            modalAddToCart.setAttribute('aria-label', `Add ${currentModalProductName} to cart`);
 
             const isOutOfStock = stockNum <= 0;
             modalAddToCart.disabled = isOutOfStock;
             modalAddToCart.textContent = isOutOfStock ? 'Out of Stock' : 'Add to Cart';
-            modalAddToCart.classList.toggle('btn-secondary', isOutOfStock); // Use BS utility if applicable
-            modalAddToCart.classList.toggle('btn-success', !isOutOfStock); // Use BS utility
+            modalAddToCart.classList.toggle('btn-secondary', isOutOfStock);
+            modalAddToCart.classList.toggle('btn-success', !isOutOfStock);
 
-            // Handle images and carousel controls
             if (currentImages.length > 0) {
                 modalImage.src = currentImages[currentIndex];
-                modalImage.alt = `${currentProductName} - Image ${currentIndex + 1} of ${currentImages.length}`;
+                modalImage.alt = `${currentModalProductName} - Image ${currentIndex + 1} of ${currentImages.length}`;
                 modalImage.style.display = 'block';
-                carouselControls.style.display = currentImages.length > 1 ? 'flex' : 'none'; // Use flex for controls alignment
+                carouselControls.style.display = currentImages.length > 1 ? 'flex' : 'none';
             } else {
-                modalImage.src = 'pics/placeholder.png'; // Fallback image
+                modalImage.src = 'pics/placeholder.png';
                 modalImage.alt = 'No image available';
                 modalImage.style.display = 'block';
                 carouselControls.style.display = 'none';
             }
 
-            modal.style.display = 'flex'; // Show modal
-            modalContent.scrollTop = 0; // Scroll to top
-            setTimeout(() => { if(closeModalBtn) closeModalBtn.focus(); }, 50); // Focus management
+            modal.style.display = 'flex';
+            modalContent.scrollTop = 0;
+            setTimeout(() => { if(closeModalBtn) closeModalBtn.focus(); }, 50);
 
         } catch (error) {
             console.error("[ERROR] Error inside openModal:", error);
             alert("An error occurred opening product details.");
-            if(modal) modal.style.display = 'none'; // Hide modal on error
+            if(modal) modal.style.display = 'none';
         }
     }
     function closeTheModal() { if(modal) modal.style.display = 'none'; currentImages = []; currentIndex = 0; currentProductId = null; }
-    function nextImage() { if (currentImages.length <= 1) return; currentIndex = (currentIndex + 1) % currentImages.length; modalImage.src = currentImages[currentIndex]; modalImage.alt = `${currentProductName} - Image ${currentIndex + 1} of ${currentImages.length}`; }
-    function prevImage() { if (currentImages.length <= 1) return; currentIndex = (currentIndex - 1 + currentImages.length) % currentImages.length; modalImage.src = currentImages[currentIndex]; modalImage.alt = `${currentProductName} - Image ${currentIndex + 1} of ${currentImages.length}`; }
+    function nextImage() { if (currentImages.length <= 1) return; currentIndex = (currentIndex + 1) % currentImages.length; modalImage.src = currentImages[currentIndex]; modalImage.alt = `${currentModalProductName} - Image ${currentIndex + 1} of ${currentImages.length}`; }
+    function prevImage() { if (currentImages.length <= 1) return; currentIndex = (currentIndex - 1 + currentImages.length) % currentImages.length; modalImage.src = currentImages[currentIndex]; modalImage.alt = `${currentModalProductName} - Image ${currentIndex + 1} of ${currentImages.length}`; }
 
-    // --- Add to Cart Functions ---
     function handleModalAddToCart() { if (!currentProductId || modalAddToCart.disabled) return; addToCartRequest(currentProductId); }
-    function handleCardAddToCartClick(event) { event.stopPropagation(); const button = event.currentTarget; if (button.disabled) return; const productId = button.dataset.productId; addToCartRequest(productId); }
-    function addToCartRequest(productId) {
-        if (!productId) { console.error("addToCartRequest Error: No productId provided."); alert('Could not add item. Product ID missing.'); return; }
-        console.log(`Adding to cart: ${productId}`);
-        // Use Fetch API for Add to Cart AJAX
+    function handleCardAddToCartClick(event) { event.stopPropagation(); const button = event.currentTarget; if (button.disabled) return; const productIdFromButton = button.dataset.productId; addToCartRequest(productIdFromButton); } // Use productIdFromButton
+    function addToCartRequest(productIdForCart) { // Renamed parameter
+        if (!productIdForCart) { console.error("addToCartRequest Error: No productId provided."); alert('Could not add item. Product ID missing.'); return; }
+        console.log(`Adding to cart: ${productIdForCart}`);
         fetch('addToCart.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-            body: `product_id=${encodeURIComponent(productId)}&quantity=1` // Send quantity=1 by default
+            body: `product_id=${encodeURIComponent(productIdForCart)}&quantity=1`
         })
         .then(res => { if (!res.ok) { return res.json().then(err => { throw new Error(err.error || `HTTP error! Status: ${res.status}`); }); } return res.json(); })
         .then(data => { if (data.error) { throw new Error(data.error); } alert(data.message || 'Item added to cart!'); console.log('Add to cart success:', data); })
         .catch(err => { alert(`Error adding item: ${err.message}`); console.error('Add to cart fetch error:', err); });
     }
 
-    // --- Card Interaction ---
     function handleCardClick(event) {
         const card = event.currentTarget;
-        if (event.target.closest('.add-to-cart')) return; // Ignore clicks on add-to-cart button itself
+        if (event.target.closest('.add-to-cart')) return;
         try {
             const imagesJson = card.dataset.images || '[]';
             const price = card.dataset.price;
             const dimension = card.dataset.dimension;
             const features = card.dataset.features;
-            const productId = card.dataset.productId;
+            const productIdFromCard = card.dataset.productId; // Use consistent naming
             const stock = parseInt(card.dataset.stock || '0');
-            const productName = card.querySelector('h3')?.textContent || 'Product';
-            openModal(imagesJson, price, dimension, features, productId, productName, stock);
+            const productNameFromCard = card.querySelector('h3')?.textContent || 'Product'; // Use consistent naming
+            openModal(imagesJson, price, dimension, features, productIdFromCard, productNameFromCard, stock);
         } catch(error) { console.error("[ERROR] Error in handleCardClick:", error); alert("Could not open product details."); }
     }
     function handleCardKeydown(event) { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleCardClick(event); } }
 
-    // --- Event Binding ---
     function bindCardEvents() {
         document.querySelectorAll('.card').forEach(card => {
-            // Remove existing listeners before adding new ones to prevent duplicates if called multiple times
             card.removeEventListener('click', handleCardClick);
             card.removeEventListener('keydown', handleCardKeydown);
             card.addEventListener('click', handleCardClick);
@@ -305,62 +351,58 @@ require 'userNav.php'; // <-- USER NAV (uses $pdo, $userId etc.)
                 addToCartBtn.addEventListener('click', handleCardAddToCartClick);
             }
         });
-        // console.log('Card events (re)bound.');
     }
 
-    // --- Search Functionality ---
     let searchTimeout;
-    function handleSearchInput() { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => { updateProductList(searchInput.value); }, 300); } // Debounce search input
+    function handleSearchInput() { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => { updateProductList(searchInput.value); }, 300); }
     function updateProductList(query) {
-        if (!productContainer) { console.error("Product container not found for search update."); return; } // Ensure container exists
-        const categoryId = searchInput ? searchInput.dataset.categoryId || '' : ''; // Get category from input data attribute
-        const fetchUrl = `${window.location.pathname}?fetch=true&q=${encodeURIComponent(query)}&cat=${encodeURIComponent(categoryId)}`; // Use current page for fetch
-        // console.log(`Workspaceing products with query: "${query}" for category: ${categoryId}`);
-        productContainer.innerHTML = `<div class="w-100 text-center p-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>`; // Loading indicator
+        if (!productContainer) { console.error("Product container not found for search update."); return; }
+        const categoryId = searchInput ? searchInput.dataset.categoryId || '<?= $category_id; ?>' : '<?= $category_id; ?>'; // Use PHP category_id as default/fallback
+        const fetchUrl = `${window.location.pathname}?fetch=true&q=${encodeURIComponent(query)}&cat=${encodeURIComponent(categoryId)}`;
+        productContainer.innerHTML = `<div class="w-100 text-center p-5"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>`;
 
         fetch(fetchUrl)
             .then(response => { if (!response.ok) { throw new Error(`HTTP error! status: ${response.status}`); } return response.json(); })
             .then(data => {
-                productContainer.innerHTML = ""; // Clear loading/previous results
+                productContainer.innerHTML = "";
                 if (data.error) { throw new Error(data.error); }
                 if (!Array.isArray(data)) { throw new Error("Invalid data format received."); }
                 if (data.length === 0) { productContainer.innerHTML = `<p class='text-muted w-100 text-center p-4'>No products matching "${htmlspecialchars(query)}" found.</p>`; return; }
 
-                // Generate product cards from fetched data
                 data.forEach(p => {
                     const primaryImage = p.PrimaryImageURL || 'placeholder.png';
                     const imageArray = p.ImageArray || []; const jsonImages = JSON.stringify(imageArray);
-                    const productName = p.Product_name || 'Unnamed Product'; const price = parseFloat(p.Price || 0).toFixed(2);
-                    const dimension = p.Dimension || ""; const features = p.Features || ""; const productId = p.Product_ID;
-                    const stock = parseInt(p.StockQuantity || '0'); const isOutOfStock = stock <= 0;
+                    const productNameCard = p.Product_name || 'Unnamed Product'; // Renamed
+                    const priceCard = parseFloat(p.Price || 0).toFixed(2); // Renamed
+                    const dimensionCard = p.Dimension || ""; // Renamed
+                    const featuresCard = p.Features || ""; // Renamed
+                    const productIdCard = p.Product_ID; // Renamed
+                    const stockCard = parseInt(p.StockQuantity || '0'); const isOutOfStockCard = stockCard <= 0; // Renamed
                     const card = document.createElement("div"); card.className = "card";
-                    card.dataset.images = jsonImages; card.dataset.price = p.Price || '0'; card.dataset.dimension = dimension; card.dataset.features = features; card.dataset.productId = productId; card.dataset.stock = stock; card.setAttribute('aria-labelledby', `product-title-${productId}`); card.setAttribute('tabindex', '0');
-                    let stockHTML = `<div class="stock-info">${isOutOfStock ? '<span class="text-danger fw-bold">Out of Stock</span>' : `<span class="text-success">In Stock: ${stock}</span>`}</div>`;
-                    let buttonHTML = `<button class="add-to-cart ${isOutOfStock ? 'btn-secondary disabled' : 'btn-primary'}" data-product-id="${productId}" aria-label="Add ${htmlspecialchars(productName)} to Cart" ${isOutOfStock ? 'disabled' : ''}>Add to Cart</button>`;
-                    card.innerHTML = ` <img src="pics/${primaryImage}" alt="${htmlspecialchars(productName)}" loading="lazy"> <h3 id="product-title-${productId}">${htmlspecialchars(productName)}</h3> <p class='price'>₱${price}</p> ${stockHTML} ${buttonHTML} `;
+                    card.dataset.images = jsonImages; card.dataset.price = p.Price || '0'; card.dataset.dimension = dimensionCard; card.dataset.features = featuresCard; card.dataset.productId = productIdCard; card.dataset.stock = stockCard; card.setAttribute('aria-labelledby', `product-title-${productIdCard}`); card.setAttribute('tabindex', '0');
+                    let stockHTML = `<div class="stock-info">${isOutOfStockCard ? '<span class="text-danger fw-bold">Out of Stock</span>' : `<span class="text-success">In Stock: ${stockCard}</span>`}</div>`;
+                    let buttonHTML = `<button class="add-to-cart ${isOutOfStockCard ? 'btn-secondary disabled' : 'btn-primary'}" data-product-id="${productIdCard}" aria-label="Add ${htmlspecialchars(productNameCard)} to Cart" ${isOutOfStockCard ? 'disabled' : ''}>Add to Cart</button>`;
+                    card.innerHTML = ` <img src="pics/${primaryImage}" alt="${htmlspecialchars(productNameCard)}" loading="lazy"> <h3 id="product-title-${productIdCard}">${htmlspecialchars(productNameCard)}</h3> <p class='price'>₱${priceCard}</p> ${stockHTML} ${buttonHTML} `;
                     productContainer.appendChild(card);
                 });
-                bindCardEvents(); // Re-bind events to newly added cards
+                bindCardEvents();
             })
             .catch(error => {
                 console.error("Search Fetch error:", error);
                 productContainer.innerHTML = `<p class='text-danger w-100 text-center p-4'>Error loading search results: ${error.message}. Please try again.</p>`;
             });
     }
-    // Helper function (ensure it's defined if used elsewhere too)
     function htmlspecialchars(str, quoteStyle = 3) { if (typeof str !== 'string') return str; let map = { '&': '&amp;', '<': '&lt;', '>': '&gt;' }; if (quoteStyle & 2 || quoteStyle & 3) map['"'] = '&quot;'; if (quoteStyle & 3) map["'"] = '&#039;'; return str.replace(/[&<>"']/g, m => map[m]); }
 
-    // --- Initial Event Listeners ---
     document.addEventListener('DOMContentLoaded', () => {
         if (closeModalBtn) closeModalBtn.addEventListener('click', closeTheModal);
         if (modalAddToCart) modalAddToCart.addEventListener('click', handleModalAddToCart);
-        if (modal) window.addEventListener('click', (event) => { if (event.target === modal) closeTheModal(); }); // Click outside modal
-        window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && modal && modal.style.display === 'flex') closeTheModal(); }); // ESC key
-        if (searchInput) searchInput.addEventListener("input", handleSearchInput); // Search listener
-        bindCardEvents(); // Bind events to initially loaded cards
+        if (modal) window.addEventListener('click', (event) => { if (event.target === modal) closeTheModal(); });
+        window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && modal && modal.style.display === 'flex') closeTheModal(); });
+        if (searchInput) searchInput.addEventListener("input", handleSearchInput);
+        bindCardEvents();
         console.log('Page loaded, initial listeners bound.');
     });
-
 </script>
 
 </body>

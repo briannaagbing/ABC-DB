@@ -1,10 +1,64 @@
 <?php
-session_start(); // Start session to check login status for links if needed
+// userNav.php requires session, so start it if not already active.
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// 1. Check User Authentication (Must be logged in to see this page)
+if (!isset($_SESSION['user_id'])) {
+    // Store a message for the login page if desired
+    $_SESSION['redirect_message'] = "Please log in to view this page.";
+    $_SESSION['redirect_message_type'] = 'warning';
+    header("Location: signIn.php");
+    exit();
+}
+
+// --- BEGIN USER TYPE ACCESS CONTROL ---
+$requiredUserTypeId = 2; // Only UserTypeID 2 can access this page
+$adminUserTypeId = 1;    // Assuming admin UserTypeID is 1 (for specific redirection logic)
+
+// 2. Check if user_type_id is set in session (it should be if login process is correct)
+if (!isset($_SESSION['user_type_id'])) {
+    error_log("CRITICAL: UserTypeID not set in session for UserID: " . $_SESSION['user_id'] . " on abcdb.php (About Us). Forcing logout.");
+    session_unset(); // Clear all session variables
+    session_destroy(); // Destroy the session
+    // Restart session to store flash message for login page
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $_SESSION['redirect_message'] = "Your session is invalid or has expired. Please log in again.";
+    $_SESSION['redirect_message_type'] = 'danger';
+    header("Location: signIn.php?error=SessionInvalidAboutPage");
+    exit();
+}
+
+// 3. Check if the logged-in user has the correct UserTypeID
+if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
+    // User is logged in, but does not have the required UserTypeID for this specific "About Us" page.
+    // This is an unusual restriction for an "About Us" page, but implemented as requested.
+    if ((int)$_SESSION['user_type_id'] === $adminUserTypeId) {
+        // If the user is an admin, redirect them to their dashboard.
+        $_SESSION['redirect_message'] = "This version of the 'About Us' page is restricted. Redirecting to your dashboard.";
+        $_SESSION['redirect_message_type'] = 'info';
+        header("Location: adminHome.php?error=AccessToAboutPageRestrictedForAdmin");
+        exit();
+    } else {
+        // For any other authenticated but unauthorized user type.
+        error_log("Unauthorized access attempt to abcdb.php by UserID: " . $_SESSION['user_id'] . " with UserTypeID: " . $_SESSION['user_type_id']);
+        $_SESSION['redirect_message'] = "You are not authorized to view this page.";
+        $_SESSION['redirect_message_type'] = 'danger';
+        // Redirect to a generic home page or their dashboard if they have one, otherwise sign-in.
+        // For simplicity, redirecting to signIn, but could be user's specific landing page.
+        header("Location: signIn.php?error=AccessDeniedRoleAboutPage");
+        exit();
+    }
+}
+// --- END USER TYPE ACCESS CONTROL ---
+
+// If the script reaches this point, the user is logged in AND has UserTypeID = 2.
 
 // --- Page Specific Configuration ---
-$pageTitle = "About Us - ABC|DB"; // Title for this page
+$pageTitle = "About Us - ABC|DB";
 
-// --- Define Page Categories and Icons for Sidenav (Needed before including nav) ---
+// --- Define Page Categories and Icons for Sidenav (Needed before including userNav.php) ---
 $categories = [
     "Action Camera" => "page1.php", "Digital Camera" => "page2.php", "Film Camera" => "page3.php",
     "Professional Camera" => "page4.php", "Studio and Broadcast" => "page5.php", "Accessories" => "page6.php"
@@ -14,66 +68,36 @@ $category_icons = [
     "Professional Camera" => "bi bi-camera-reels", "Studio and Broadcast" => "bi bi-camera-video-fill",
     "Accessories" => "bi bi-box", "Default" => "bi bi-tag-fill"
 ];
-$currentPage = basename($_SERVER['PHP_SELF']); // Should be abcdb.php
+$currentPage = basename($_SERVER['PHP_SELF']); // abcdb.php
 
-// --- Define User Name for Header Greeting (No DB needed for this static page) ---
-// Get from session if available, otherwise default to 'Guest'
-$userFirstName = isset($_SESSION['user_id']) ? htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8') : 'Guest';
+// --- Define User Name for Header Greeting ---
+// User is confirmed logged in at this point.
+$userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
+// If you store First_name separately in session and prefer that:
+// $userFirstName = isset($_SESSION['first_name']) ? htmlspecialchars($_SESSION['first_name'], ENT_QUOTES, 'UTF-8') : htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
+// Note: userNav.php might also fetch First_name if $pdo is passed to it and $userId is set.
+// For this static page, we don't initialize $pdo, so userNav.php will use the $userFirstName we set here.
 
-// --- No DB connection needed here ---
-$dbError = ''; // Initialize just in case nav file expects it (it shouldn't)
+
+// --- No DB connection needed for the content of this static page ---
+$dbError = ''; // Initialize, userNav.php might check for it.
+$pdo = null;   // Ensure $pdo is null if userNav.php checks its instance.
 
 // --- Include Navigation ---
-// This outputs: <!DOCTYPE>, <head>, <body>, <header>, <sidenav>
-// It requires $pageTitle, $currentPage, $categories, $category_icons, $userFirstName
-require 'userNav.php'; // Make sure this filename is correct
+// userNav.php is assumed to output: <!DOCTYPE>, <head>, opening <body>, <header>, <sidenav>
+// It requires $pageTitle, $currentPage, $categories, $category_icons, $userFirstName.
+// It also uses $userId and $userTypeId internally for its own conditional logic.
+require 'userNav.php';
 
+// The main content of abcdb.php starts below.
+// The <!DOCTYPE html>, <html lang="en">, <head>, and opening <body> tags are removed
+// as they are assumed to be handled by userNav.php
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About Us - ABC|DB</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <link rel="icon" type="image/png" href="pics/whitelogo.png">
-<style>
-    /* --- About Page Specific Styles --- */
-    .main h1, .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
-    .main > h1 { font-size: 2.2em; margin-bottom: 40px; display: block; /* Make main h1 block for centering */ } /* Style for main page title */
-    .content-section { background-color: #fff; padding: 25px 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem; }
-    .content-section h2 { font-size: 1.75em; text-align: left; margin-bottom: 1.5rem; border-bottom: 1px solid #dee2e6; padding-bottom: 0.75rem; display: flex; align-items: center; gap: 10px; }
-    .content-section p { line-height: 1.7; margin-bottom: 1rem; color: #495057; }
-    .content-section p:last-child { margin-bottom: 0; }
-    .mission-vision-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; margin-bottom: 2rem; }
-    @media (min-width: 768px) { .mission-vision-grid { grid-template-columns: repeat(2, 1fr); } }
-    .owners-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; margin-top: 1rem; }
-    .owner-card { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); text-align: center; transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out; }
-    .owner-card:hover { transform: translateY(-5px); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
-    .owner-card img { width: 130px; height: 130px; border-radius: 50%; margin: 0 auto 1rem auto; object-fit: cover; border: 4px solid #e9ecef; }
-    .owner-card h3 { font-size: 1.25em; font-weight: 600; margin-bottom: 0.25rem; color: #212529; }
-    .owner-card .owner-title { font-size: 0.95em; font-weight: 500; color: #0d6efd; margin-bottom: 0.75rem; }
-    .owner-card p { font-size: 0.9em; color: #6c757d; line-height: 1.6; }
-    .alert { margin-bottom: 20px; } /* Add alert style if needed */
 
-     /* Responsive adjustments if needed specifically for this page's content */
-     @media (max-width: 768px) {
-        .main h1 { font-size: 1.8em; }
-        .main h2 { font-size: 1.5em; }
-        .content-section h2 { font-size: 1.4em; }
-     }
-     @media (max-width: 480px) {
-        .main h1 { font-size: 1.6em; }
-        .main h2 { font-size: 1.3em; }
-        .content-section { padding: 20px; }
-        .content-section h2 { font-size: 1.25em; }
-     }
-</style>
-</head><body>
 <div class="main">
-    <div style="text-align: center;"> <h1>About ABC|DB Company</h1></div>
+    <div style="text-align: center;"><h1>About ABC|DB Company</h1></div>
 
-    <?php if (!empty($dbError)): // Display DB error if somehow set ?>
+    <?php if (!empty($dbError)): // Display DB error if somehow set (e.g. by userNav) ?>
         <div class='alert alert-danger' role='alert'><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
@@ -131,13 +155,10 @@ require 'userNav.php'; // Make sure this filename is correct
         </div>
     </section>
 
-</div> <?php
-// Footer is now included via customerNav.php
-?>
+</div> <?php // Closing .main div ?>
 
-</body>
-</html>
 <?php
-// Close connection if opened (No DB connection used directly on this page)
-// if ($pdo) { $pdo = null; }
+// Assuming userNav.php or a general footer include handles the closing </body> and </html> tags.
+// If not, you would add them here:
+// require 'footer.php'; // or just echo "</body></html>";
 ?>
