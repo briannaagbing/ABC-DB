@@ -254,17 +254,3 @@ CREATE TABLE AdminActivityLog (
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS=1;
-
--- ==================================================================
--- Insert Initial Data (Example: User Types)
--- ==================================================================
-
-CREATE TABLE AdminReplies (
-    ReplyID INT AUTO_INCREMENT PRIMARY KEY,
-    MessageID INT NOT NULL COMMENT 'FK to ContactMessages',
-    AdminUserID INT NOT NULL COMMENT 'FK to Users table (Admin who replied)',
-    ReplyBody TEXT NOT NULL,
-    RepliedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (MessageID) REFERENCES ContactMessages(MessageID) ON DELETE CASCADE, -- If original message deleted, delete replies
-    FOREIGN KEY (AdminUserID) REFERENCES Users(UserID) ON DELETE NO ACTION -- Don't delete reply if admin deleted
-) ENGINE=InnoDB COMMENT='Stores admin replies to user contact messages';

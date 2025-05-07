@@ -174,7 +174,7 @@ require 'adminNav.php';
                         <h6 class="text-muted">Daily Sales (Last 30 Days)</h6>
                         <div class="table-responsive mb-3" style="max-height: 250px;">
                             <table class="table table-striped table-bordered table-hover table-sm">
-                                <thead class="table-dark sticky-top"> <tr><th>Date</th><th class="text-end">Total Sales</th></tr> </thead>
+                                <thead class="table-dark"> <tr><th>Date</th><th class="text-end">Total Sales</th></tr> </thead>
                                 <tbody>
                                     <?php if (!empty($dailySales)): ?>
                                         <?php foreach ($dailySales as $sale): ?>
@@ -189,7 +189,7 @@ require 'adminNav.php';
                         <h6 class="text-muted mt-3">Weekly Sales (Last 26 Weeks)</h6>
                         <div class="table-responsive" style="max-height: 250px;">
                             <table class="table table-striped table-bordered table-hover table-sm">
-                                <thead class="table-dark sticky-top"> <tr><th>Week (Year-Week#)</th><th class="text-end">Total Sales</th></tr> </thead>
+                                <thead class="table-dark"> <tr><th>Week (Year-Week#)</th><th class="text-end">Total Sales</th></tr> </thead>
                                 <tbody>
                                     <?php if (!empty($weeklySales)): ?>
                                         <?php foreach ($weeklySales as $sale): ?>

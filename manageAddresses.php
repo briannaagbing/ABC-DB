@@ -1,7 +1,9 @@
 <?php
+// manageAddresses.php (Assumed filename based on redirects)
+
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
-// error_reporting(E_ALL); // Keep commented out for production
-// ini_set('display_errors', 1); // Keep commented out for production
+// error_reporting(E_ALL);
+// ini_set('display_errors', 1);
 // ***************************************************************
 
 session_start();
@@ -12,157 +14,148 @@ $isAdmin = false;
 $adminTypeId = 1; // Define the Admin UserTypeID
 
 if (isset($_SESSION['user_id']) && isset($_SESSION['user_type_id'])) {
-    if ($_SESSION['user_type_id'] == $adminTypeId) {
+    if ((int)$_SESSION['user_type_id'] === $adminTypeId) { // Strict integer comparison
         $isAdmin = true;
     }
 }
 
 if (!$isAdmin) {
-    // For AJAX requests (none expected here, but good practice)
+    // For AJAX requests
     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-        http_response_code(403);
+        http_response_code(403); // Forbidden
         header('Content-Type: application/json');
-        $message = isset($_SESSION['user_id']) ? 'Access denied. Admin privileges required.' : 'Authentication required.';
-        echo json_encode(['success' => false, 'message' => $message]);
+        $ajaxMessage = isset($_SESSION['user_id']) ? 'Access denied. Admin privileges required.' : 'Authentication required.';
+        echo json_encode(['success' => false, 'message' => $ajaxMessage]);
         exit;
     } else {
-        // Standard browser request
-        if (isset($_SESSION['user_id'])) {
-            die("<!DOCTYPE html><html><head><title>Access Denied</title><link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' rel='stylesheet'></head><body class='p-5'><div class='alert alert-danger'><h2>Access Denied</h2><p>You do not have permission to access this administrative page.</p><a href='page1.php' class='btn btn-primary'>Go to Homepage</a></div></body></html>"); // Change page1.php if needed
-        } else {
-            header("Location: signIn.php");
-            exit();
+        // Standard browser request - set flash message and redirect
+        if (isset($_SESSION['user_id'])) { // User is logged in but not an admin
+            $_SESSION['redirect_message'] = "Access denied. You do not have permission to access this administrative page.";
+            $_SESSION['redirect_message_type'] = 'danger';
+        } else { // User is not logged in at all
+            $_SESSION['redirect_message'] = "Please log in as an administrator to access this page.";
+            $_SESSION['redirect_message_type'] = 'warning';
         }
+        header("Location: signIn.php"); // Redirect to sign-in page
+        exit();
     }
 }
 // --- If execution continues, the user IS an authenticated Admin ---
 // =============================================
 
-
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$username = "root"; // Use a dedicated user in production
-$password = "";     // Use a strong password in production
-$database = "ABC_DB"; // Make sure this matches your DB name
-$pdo = null; // Initialize PDO variable
-$dbError = ''; // Initialize DB Error message
+$db_username = "root"; // Renamed. Use a dedicated user in production
+$db_password = "";     // Renamed. Use a strong password in production
+$database = "ABC_DB";
+$pdo = null;
+$dbError = '';
 
 try {
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
-    $pdo = new PDO($dsn, $username, $password, [
+    $pdo = new PDO($dsn, $db_username, $db_password, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
 } catch (PDOException $e) {
     error_log("Database Connection failed (Manage Addresses): " . $e->getMessage());
-    $dbError = "Database connection failed. Please try again later.";
-    // Allow page load but show error, maybe prevent actions if severe
-    $pdo = null; // Ensure PDO is null if connection failed
+    $dbError = "Database connection failed. Page may not function correctly.";
+    $pdo = null;
 }
 
 // --- Initializations ---
 $userId = filter_input(INPUT_GET, 'user_id', FILTER_VALIDATE_INT);
 $userInfo = null;
 $addresses = [];
-$editingAddress = null; // Holds address data if editing
+$editingAddress = null;
 $formError = '';
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 
-$currentPage = "adminUser.php"; // Highlight the parent 'Users' link
-$admin_username = htmlspecialchars($_SESSION['username'] ?? 'Admin', ENT_QUOTES, 'UTF-8');
+$currentPage = "adminUser.php"; // Highlight the parent 'Manage Users' link in adminNav
+// $admin_username for nav is handled by adminNav.php via session
 
-// --- Validate User ID ---
+// --- Validate User ID from GET param ---
 if (!$userId) {
-    $_SESSION['flash_error'] = "Invalid or missing User ID.";
+    // Check if already started for flash message (might be from auth block)
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    $_SESSION['flash_error'] = "Invalid or missing User ID to manage addresses for.";
     header("Location: adminUser.php"); // Redirect back to user list
     exit();
 }
 
 // --- Fetch User Info (for display) ---
-// Fetch only if DB connection was successful
-if ($pdo) {
+if ($pdo && empty($dbError)) { // Proceed only if DB connection OK
     try {
-        // *** UPDATED: Query Users table ***
         $stmtUser = $pdo->prepare("SELECT UserID, First_name, Last_name, Username FROM Users WHERE UserID = ?");
         $stmtUser->execute([$userId]);
         $userInfo = $stmtUser->fetch();
         if (!$userInfo) {
-            $_SESSION['flash_error'] = "User with ID $userId not found.";
+            if (session_status() === PHP_SESSION_NONE) session_start();
+            $_SESSION['flash_error'] = "User with ID $userId not found. Cannot manage addresses.";
             header("Location: adminUser.php");
             exit();
         }
     } catch (PDOException $e) {
         error_log("Error fetching user information (Manage Addresses - UserID: $userId): " . $e->getMessage());
         $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching user information.";
-        $userInfo = ['UserID' => $userId, 'Username' => 'Unknown', 'First_name' => 'User', 'Last_name' => '']; // Provide defaults on error
+        $userInfo = ['UserID' => $userId, 'Username' => 'Unknown', 'First_name' => 'User', 'Last_name' => ''];
     }
+} else if (!$pdo && empty($dbError)) { // DB connection failed initially
+    $dbError = $dbError ?: "Database connection not available. Cannot load user data.";
+    $userInfo = ['UserID' => $userId, 'Username' => 'N/A', 'First_name' => 'Error', 'Last_name' => ''];
 }
 
 
 // ==============================================
 // --- PROCESS ACTIONS (Add, Update, Delete Address) ---
 // ==============================================
-
-// Proceed only if DB connection was successful
-if ($pdo && !$dbError) {
+if ($pdo && empty($dbError) && $userInfo) { // Proceed only if DB connection OK and UserInfo is loaded
 
     // --- Handle POST Requests (Add / Update) ---
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-        $addressId = filter_input(INPUT_POST, 'Address_ID', FILTER_VALIDATE_INT); // For updates
-        $street = trim(filter_input(INPUT_POST, 'Street_Address', FILTER_SANITIZE_STRING));
-        $barangay = trim(filter_input(INPUT_POST, 'Barangay', FILTER_SANITIZE_STRING));
-        $city = trim(filter_input(INPUT_POST, 'City', FILTER_SANITIZE_STRING));
-        $province = trim(filter_input(INPUT_POST, 'Province', FILTER_SANITIZE_STRING));
-        $zip = trim(filter_input(INPUT_POST, 'Zip_code', FILTER_SANITIZE_STRING));
-        $isDefault = isset($_POST['Is_Default']) && $_POST['Is_Default'] == '1'; // Check if making default
+        $addressId = filter_input(INPUT_POST, 'Address_ID', FILTER_VALIDATE_INT);
+        $street = trim(filter_input(INPUT_POST, 'Street_Address', FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES));
+        $barangay = trim(filter_input(INPUT_POST, 'Barangay', FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES));
+        $city = trim(filter_input(INPUT_POST, 'City', FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES));
+        $province = trim(filter_input(INPUT_POST, 'Province', FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES));
+        $zip = trim(filter_input(INPUT_POST, 'Zip_code', FILTER_SANITIZE_STRING, FILTER_FLAG_NO_ENCODE_QUOTES));
+        $isDefault = isset($_POST['Is_Default']) && $_POST['Is_Default'] == '1';
 
-        // Basic Validation
         if (empty($street)) $formError = 'Street Address is required.';
         elseif (empty($barangay)) $formError = 'Barangay is required.';
         elseif (empty($city)) $formError = 'City / Municipality is required.';
         elseif (empty($province)) $formError = 'Province is required.';
-        elseif (empty($zip)) $formError = 'Zip Code is required.';
-        // Add zip format validation if needed
+        elseif (empty($zip) || !preg_match('/^\d{4,10}$/', $zip)) $formError = 'Valid Zip Code (4-10 digits) is required.';
+
 
         if (empty($formError)) {
             try {
-                $pdo->beginTransaction(); // Start transaction
+                $pdo->beginTransaction();
 
-                // If making this address default, unset default from all others for this user first
                 if ($isDefault) {
                     $stmtUnsetDefault = $pdo->prepare("UPDATE AddressTable SET Is_Default = FALSE WHERE UserID = ? AND Address_ID != ?");
-                    // We use a placeholder for addressId, even if it's null during add (it won't match anything)
                     $stmtUnsetDefault->execute([$userId, $addressId ?? 0]);
                 }
 
                 if ($_POST['action'] === 'add_address' && !$addressId) {
-                    // --- ADD ADDRESS ---
                     $sql = "INSERT INTO AddressTable (UserID, Street_Address, Barangay, City, Province, Zip_code, Is_Default)
                             VALUES (:user_id, :street, :barangay, :city, :province, :zip, :is_default)";
                     $stmt = $pdo->prepare($sql);
                     $stmt->execute([
-                        ':user_id' => $userId,
-                        ':street' => $street,
-                        ':barangay' => $barangay,
-                        ':city' => $city,
-                        ':province' => $province,
-                        ':zip' => $zip,
-                        ':is_default' => $isDefault ? 1 : 0 // Store boolean as 1 or 0
+                        ':user_id' => $userId, ':street' => $street, ':barangay' => $barangay,
+                        ':city' => $city, ':province' => $province, ':zip' => $zip,
+                        ':is_default' => $isDefault ? 1 : 0
                     ]);
                     $newAddressId = $pdo->lastInsertId();
 
-                    // Log Add action
                     $logDesc = "Admin (ID: {$_SESSION['user_id']}) added address (ID: $newAddressId) for user '" . htmlspecialchars($userInfo['Username']) . "' (ID: $userId).";
                     $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Address Added', ?, 'Address', ?)");
                     $logStmt->execute([$_SESSION['user_id'], $newAddressId, $logDesc]);
-
                     $_SESSION['flash_message'] = "Address added successfully for user " . htmlspecialchars($userInfo['Username']) . ".";
 
                 } elseif ($_POST['action'] === 'update_address' && $addressId) {
-                    // --- UPDATE ADDRESS ---
-                    // Verify address belongs to the user first
                     $stmtCheck = $pdo->prepare("SELECT COUNT(*) FROM AddressTable WHERE Address_ID = ? AND UserID = ?");
                     $stmtCheck->execute([$addressId, $userId]);
                     if ($stmtCheck->fetchColumn() > 0) {
@@ -176,237 +169,188 @@ if ($pdo && !$dbError) {
                             ':province' => $province, ':zip' => $zip, ':is_default' => $isDefault ? 1 : 0,
                             ':address_id' => $addressId, ':user_id' => $userId
                         ]);
-
-                        // Log Update action
                         $logDesc = "Admin (ID: {$_SESSION['user_id']}) updated address (ID: $addressId) for user '" . htmlspecialchars($userInfo['Username']) . "' (ID: $userId).";
                         $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Address Updated', ?, 'Address', ?)");
                         $logStmt->execute([$_SESSION['user_id'], $addressId, $logDesc]);
-
                         $_SESSION['flash_message'] = "Address (ID: $addressId) updated successfully.";
                     } else {
-                         $pdo->rollBack(); // Rollback before setting error
+                         $pdo->rollBack();
                          $_SESSION['flash_error'] = "Update failed: Address ID $addressId not found or does not belong to user " . htmlspecialchars($userInfo['Username']) . ".";
-                         // No redirect here, let the form show with error
                     }
                 } else {
-                     $pdo->rollBack(); // Rollback if action is invalid
+                     $pdo->rollBack();
                      $_SESSION['flash_error'] = "Invalid action specified.";
-                     // No redirect here
                 }
 
-                // Commit only if no errors occurred during the main operations (or rollback handled specific cases)
-                 if ($pdo->inTransaction()) {
+                 if ($pdo->inTransaction() && empty($_SESSION['flash_error'])) { // Only commit if no specific error was flashed
                     $pdo->commit();
-                    // Redirect ONLY if commit was successful
+                 }
+                // Redirect only if no error has been set by logic inside the specific actions
+                if (empty($_SESSION['flash_error'])) {
                     header("Location: manageAddresses.php?user_id=" . $userId);
                     exit();
-                 }
+                }
 
-
-            } catch (Exception $e) { // Catch PDO or other exceptions
+            } catch (Exception $e) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
                 error_log("Error saving address for UserID $userId: " . $e->getMessage());
-                $formError = "Database error saving address. Please check details and try again.";
-                // Repopulate form fields
-                $editingAddress = $_POST;
-                $editingAddress['Address_ID'] = $addressId;
+                $formError = "Database error saving address. Details: " . $e->getMessage();
+                $editingAddress = $_POST; $editingAddress['Address_ID'] = $addressId;
             }
-        } else {
-             // Validation failed - repopulate form
-             $editingAddress = $_POST;
-             $editingAddress['Address_ID'] = $addressId;
+        } else { // Form validation error
+             $editingAddress = $_POST; $editingAddress['Address_ID'] = $addressId;
         }
-    } // End POST handling
+    }
 
     // --- Handle GET Requests (Delete / Edit Prep) ---
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         if (isset($_GET['delete_addr_id'])) {
-            // --- DELETE ADDRESS ---
             $deleteAddrId = filter_input(INPUT_GET, 'delete_addr_id', FILTER_VALIDATE_INT);
             if ($deleteAddrId) {
                 try {
                     $pdo->beginTransaction();
-                    // Fetch details for logging BEFORE deleting
-                    $stmtFetchAddr = $pdo->prepare("SELECT Street_Address FROM AddressTable WHERE Address_ID = ? AND User_ID = ?");
+                    $stmtFetchAddr = $pdo->prepare("SELECT Street_Address FROM AddressTable WHERE Address_ID = ? AND UserID = ?");
                     $stmtFetchAddr->execute([$deleteAddrId, $userId]);
                     $deletedStreet = $stmtFetchAddr->fetchColumn();
 
-                    if ($deletedStreet !== false) { // Check if address was found before attempting delete
-                        $stmtDelete = $pdo->prepare("DELETE FROM AddressTable WHERE Address_ID = ? AND User_ID = ?");
+                    if ($deletedStreet !== false) {
+                        $stmtDelete = $pdo->prepare("DELETE FROM AddressTable WHERE Address_ID = ? AND UserID = ?");
                         $deleteResult = $stmtDelete->execute([$deleteAddrId, $userId]);
 
                         if ($deleteResult && $stmtDelete->rowCount() > 0) {
-                            // Log Delete action
                             $logDesc = "Admin (ID: {$_SESSION['user_id']}) deleted address (ID: $deleteAddrId, Street: " . htmlspecialchars($deletedStreet) . ") for user '" . htmlspecialchars($userInfo['Username']) . "' (ID: $userId).";
                             $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Address Deleted', ?, 'Address', ?)");
                             $logStmt->execute([$_SESSION['user_id'], $deleteAddrId, $logDesc]);
-
                             $pdo->commit();
                             $_SESSION['flash_message'] = "Address (ID: $deleteAddrId) deleted successfully.";
                         } else {
-                            // Should not happen if fetch worked, but good safeguard
                              $pdo->rollBack();
-                            $_SESSION['flash_error'] = "Failed to delete address ID $deleteAddrId.";
+                            $_SESSION['flash_error'] = "Failed to delete address ID $deleteAddrId. It might have been already deleted or an issue occurred.";
                         }
                     } else {
                          $pdo->rollBack();
-                        $_SESSION['flash_error'] = "Address ID $deleteAddrId not found or does not belong to this user.";
+                        $_SESSION['flash_error'] = "Address ID $deleteAddrId not found for this user or does not exist.";
                     }
-                } catch (Exception $e) { // Catch PDO or other Exceptions
+                } catch (Exception $e) {
                     if ($pdo->inTransaction()) { $pdo->rollBack(); }
                     error_log("Error deleting address ID $deleteAddrId for UserID $userId: " . $e->getMessage());
-                    $_SESSION['flash_error'] = "Error deleting address.";
+                    if ($e instanceof PDOException && $e->getCode() == '23000') { // Foreign key constraint
+                        $_SESSION['flash_error'] = "Cannot delete address ID $deleteAddrId. It is currently in use (e.g., linked to an order).";
+                    } else {
+                        $_SESSION['flash_error'] = "Error deleting address: " . $e->getMessage();
+                    }
                 }
-                header("Location: manageAddresses.php?user_id=" . $userId); // Redirect after action attempt
+                header("Location: manageAddresses.php?user_id=" . $userId);
                 exit();
+            } else { // Invalid $deleteAddrId from filter_input
+                 $_SESSION['flash_error'] = "Invalid Address ID format for deletion.";
+                 header("Location: manageAddresses.php?user_id=" . $userId);
+                 exit();
             }
         } elseif (isset($_GET['edit_addr_id'])) {
-            // --- PREPARE FOR EDIT ---
             $editAddrId = filter_input(INPUT_GET, 'edit_addr_id', FILTER_VALIDATE_INT);
             if ($editAddrId) {
                  try {
-                    // Fetch the specific address to edit, ensuring it belongs to the user
                     $stmtEdit = $pdo->prepare("SELECT * FROM AddressTable WHERE Address_ID = ? AND UserID = ?");
                     $stmtEdit->execute([$editAddrId, $userId]);
-                    $editingAddress = $stmtEdit->fetch(); // Populates form if found
+                    $editingAddress = $stmtEdit->fetch();
                     if (!$editingAddress) {
-                         $_SESSION['flash_error'] = "Address ID $editAddrId not found or does not belong to this user.";
-                         // Don't redirect here, let the form show as 'Add New'
-                         $editingAddress = null;
+                         $_SESSION['flash_error'] = "Address ID $editAddrId not found for this user or does not exist.";
+                         $editingAddress = null; // Ensure form shows as 'Add New' if edit target not found
                     }
                  } catch (PDOException $e) {
                       error_log("Error fetching address for edit (AddrID: $editAddrId, UserID: $userId): " . $e->getMessage());
                       $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching address for editing.";
-                      $editingAddress = null; // Don't populate form on error
+                      $editingAddress = null;
                  }
+            } else { // Invalid $editAddrId from filter_input
+                $_SESSION['flash_error'] = "Invalid Address ID format for editing.";
+                // Optionally redirect, or let the page load and show error. Current logic lets it load.
             }
         }
-    } // End GET handling
+    }
 
-
-    // --- Fetch Existing Addresses for Display ---
-    // Always fetch after potential POST/GET actions have modified data
+    // Always fetch addresses after actions to show current state
     try {
-        // *** Fetch from correct AddressTable ***
-        $stmtAddresses = $pdo->prepare("SELECT * FROM AddressTable WHERE UserID = ? ORDER BY Is_Default DESC, Address_ID ASC"); // Show default first
+        $stmtAddresses = $pdo->prepare("SELECT * FROM AddressTable WHERE UserID = ? ORDER BY Is_Default DESC, Address_ID ASC");
         $stmtAddresses->execute([$userId]);
         $addresses = $stmtAddresses->fetchAll();
     } catch (PDOException $e) {
-        error_log("Error fetching addresses for UserID $userId: " . $e->getMessage());
-        $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching addresses.";
-        $addresses = []; // Ensure empty array on error
+        error_log("Error fetching addresses for UserID $userId (main display): " . $e->getMessage());
+        $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching current addresses for display.";
+        $addresses = [];
     }
+} else if (!$pdo && empty($dbError)) { // Initial DB connection failed.
+    $dbError = $dbError ?: "Database connection not available. Address management features disabled.";
+}
 
-} // End of check for $pdo && !$dbError
+// --- Page variables for adminNav.php ---
+$pageTitle = $userInfo ? "Manage Addresses for " . htmlspecialchars($userInfo['Username']) : "Manage Addresses";
+// $currentPage and $admin_username are already set
 
-require 'adminNav.php'; // Assumes adminNav.php exists and starts HTML/HEAD/BODY/HEADER/SIDENAV
-
+require 'adminNav.php';
 ?>
-
-<style>
-        /* --- Base Admin Layout Styles (Copied from adminUser.php) --- */
-        html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
-        html { box-sizing: border-box; }
-        *, *:before, *:after { box-sizing: inherit; }
-        body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; /* Body padding for fixed header */ }
-        header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
-        .header-left { font-weight: bold; font-size: 1.2em; }
-        .header-right { display: flex; align-items: center; gap: 15px; }
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; transition: width 0.3s ease; }
-        .sidenav:hover { overflow-y: auto; }
-        .sidenav .logo-container { padding: 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
-        .sidenav .logo { max-width: 70%; height: auto; }
-        .sidenav-links { flex-grow: 1; overflow-y: auto; }
-        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease, border-left-color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
-        .sidenav a span{ display: inline-block; line-height: 1.3; }
-        .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
-        .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
-        .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
-        .sidenav .logout-section { margin-top: auto; padding-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
-        .sidenav .logout-section a { color: #ffc107; border-left-color: transparent !important; }
-        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107 !important; }
-        .main { margin-left: 190px; /* Sidenav width */ padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); transition: margin-left 0.3s ease, width 0.3s ease; }
+    <style>
+        /* Styles from previous version - ensure consistency or use shared admin.css */
+        body { padding-top: 60px; background-color: #f8f9fa; }
+        .main { margin-left: 190px; padding: 20px 30px; width: calc(100% - 190px); flex-grow: 1; transition: margin-left 0.3s ease, width 0.3s ease; }
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; /* Pushes footer down */ font-size: 14px; margin-left: 190px; /* Sidenav width */ width: calc(100% - 190px); /* Adjust width */ box-sizing: border-box; transition: margin-left 0.3s ease, width 0.3s ease; }
-        /* --- Specific Styles --- */
         .card { border: none; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 2rem;}
         .card-header { font-weight: bold; }
-        .table-container { margin-top: 1rem; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
-        .table th, .table td { vertical-align: middle; font-size: 0.95em; }
+        .table-container { margin-top: 1rem; background-color: #fff; padding: 20px; border-radius: 8px; }
+        .table th, .table td { vertical-align: middle; font-size: 0.9em; }
         .table thead th { background-color: #343a40; color: #fff; white-space: nowrap;}
         .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; margin-right: 5px; }
         .alert { margin-bottom: 20px; }
-        .action-buttons form { display: inline-block; } /* Keep buttons inline */
-        .action-buttons .btn-sm { margin-bottom: 5px; white-space: nowrap;} /* Ensure buttons fit */
-        .breadcrumb { background-color: transparent; padding: 0 0 1rem 0; font-size: 0.9rem; }
-        .breadcrumb-item a { text-decoration: none; }
-        .breadcrumb-item.active { color: #6c757d; }
+        .action-buttons .btn-sm { margin-bottom: 5px; white-space: nowrap;}
+        .breadcrumb { background-color: #e9ecef; padding: 0.75rem 1rem; font-size: 0.9rem; border-radius: .25rem;}
         .default-badge { font-size: 0.75em; vertical-align: middle; margin-left: 5px;}
-
-        /* --- Responsive Styles --- */
-        @media (max-width: 992px) {
-            .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; }
-            .sidenav a { padding: 10px 0; justify-content: center; gap: 0; border-left-width: 0; border-right: 3px solid transparent; transition: background-color 0.2s ease, color 0.2s ease, border-right-color 0.2s ease; }
-            .sidenav a:hover { border-left-color: transparent; border-right-color: #555; }
-            .sidenav a.active { border-left-color: transparent; border-right-color: #4a90e2; }
-            .sidenav .logout-section a { border-right-color: transparent !important; }
-            .sidenav .logout-section a:hover { border-right-color: #ffc107 !important; }
-            .sidenav a i { margin-right: 0; font-size: 1.5em; }
-            .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
-            footer { margin-left: 60px; width: calc(100% - 60px); }
-        }
-        @media (max-width: 768px) {
-            body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; } .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
-            .sidenav { display: none; }
-            .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; }
-            footer { margin-left: 0; width: 100%; }
-            .table th, .table td { white-space: normal; } /* Allow wrapping */
-        }
-        @media (max-width: 480px) { .main h2 { font-size: 1.4em; } .table th, .table td { font-size: 0.85em; } }
+        .badge.bg-success {color: white !important;} /* Ensure text visibility */
+        @media (max-width: 992px) { .main { margin-left: 60px; width: calc(100% - 60px); } }
+        @media (max-width: 768px) { .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; } .table th, .table td { white-space: normal; } }
     </style>
-</head>
-<body>
+</head> <body>
 
 <div class="main">
     <nav aria-label="breadcrumb">
       <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="adminHome.php"><i class="bi bi-house-fill"></i> Dashboard</a></li>
-        <li class="breadcrumb-item"><a href="adminUser.php">Manage Users</a></li>
+        <li class="breadcrumb-item"><a href="adminUser.php">Manage Customers</a></li>
         <li class="breadcrumb-item active" aria-current="page">
-            Manage Addresses for <?= $userInfo ? htmlspecialchars($userInfo['Username']) : "User ID $userId" ?>
+            Manage Addresses for <?= $userInfo ? htmlspecialchars($userInfo['Username']) : "User ID " . htmlspecialchars($userId) ?>
         </li>
       </ol>
     </nav>
 
     <div class="text-center">
-        <h2>Manage Addresses for <?= $userInfo ? htmlspecialchars($userInfo['First_name'] . ' ' . $userInfo['Last_name']) . ' (@' . htmlspecialchars($userInfo['Username']) . ')' : "User ID $userId" ?></h2>
+        <h2>Manage Addresses for<br><small class="text-muted"><?= $userInfo ? htmlspecialchars($userInfo['First_name'] . ' ' . $userInfo['Last_name']) . ' (@' . htmlspecialchars($userInfo['Username']) . ')' : "User ID " . htmlspecialchars($userId) ?></small></h2>
     </div>
-    <p class="text-center mb-4"><a href="adminUser.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-circle"></i> Back to User List</a></p>
+    <p class="text-center mb-4"><a href="adminUser.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left-circle"></i> Back to Customer List</a></p>
 
     <div id="messageArea" class="container" style="max-width: 900px;">
-        <?php if (!empty($dbError)): ?><div class='alert alert-danger' role='alert'>Database Error: <?= nl2br(htmlspecialchars($dbError)) ?></div><?php endif; ?>
+        <?php if (!empty($dbError) && !$pdo): ?>
+            <div class='alert alert-danger fw-bold' role='alert'><i class="bi bi-exclamation-octagon-fill"></i> Database Connection Error: <?= nl2br(htmlspecialchars($dbError)) ?><br>Address management is currently unavailable.</div>
+        <?php elseif (!empty($dbError)): ?>
+            <div class='alert alert-warning' role='alert'><?= nl2br(htmlspecialchars($dbError)) ?></div>
+        <?php endif; ?>
         <?php if (!empty($flashMessage)): ?><div class='alert alert-success alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashMessage) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
         <?php if (!empty($flashError)): ?><div class='alert alert-danger alert-dismissible fade show' role='alert'><?= htmlspecialchars($flashError) ?><button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div><?php endif; ?>
     </div>
 
-    <div class="card table-container">
-        <div class="card-header bg-light"><i class="bi bi-geo-alt-fill"></i> Existing Addresses</div>
+    <?php if ($pdo && empty($dbError) && $userInfo): // Proceed only if DB connected and user info loaded ?>
+    <div class="card table-container" style="max-width: 1140px; margin: 0 auto;">
+        <div class="card-header bg-light"><i class="bi bi-geo-alt-fill"></i> Existing Addresses for <?= htmlspecialchars($userInfo['Username']) ?></div>
         <div class="card-body">
-            <?php if (empty($addresses) && !$dbError): ?>
-                <p class="text-muted fst-italic">No addresses found for this user. Use the form below to add one.</p>
+            <?php if (empty($addresses) && empty($dbError)): ?>
+                <p class="text-muted fst-italic p-3">No addresses found for this user. Use the form below to add one.</p>
             <?php elseif (!empty($addresses)): ?>
                 <div class="table-responsive">
-                    <table class="table table-striped table-bordered table-hover">
+                    <table id="addressesTable" class="table table-striped table-bordered table-hover">
                         <thead class="table-dark">
                             <tr>
-                                <th>ID</th>
-                                <th>Street Address</th>
-                                <th>Barangay</th>
-                                <th>City / Municipality</th>
-                                <th>Province</th>
-                                <th>Zip Code</th>
-                                <th>Default</th>
-                                <th class="text-center">Actions</th>
+                                <th>ID</th><th>Street Address</th><th>Barangay</th><th>City</th>
+                                <th>Province</th><th>Zip</th><th class="text-center">Default</th>
+                                <th class="text-center no-sort">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -419,73 +363,78 @@ require 'adminNav.php'; // Assumes adminNav.php exists and starts HTML/HEAD/BODY
                                     <td><?= htmlspecialchars($address['Province']) ?></td>
                                     <td><?= htmlspecialchars($address['Zip_code']) ?></td>
                                     <td class="text-center">
-                                        <?= $address['Is_Default'] ? '<span class="badge bg-success default-badge"><i class="bi bi-check-circle-fill"></i> Default</span>' : '' ?>
+                                        <?= $address['Is_Default'] ? '<span class="badge bg-success default-badge"><i class="bi bi-check-circle-fill"></i> Yes</span>' : '<span class="badge bg-secondary">No</span>' ?>
                                     </td>
                                     <td class="action-buttons text-center text-nowrap">
                                         <a href="manageAddresses.php?user_id=<?= $userId ?>&edit_addr_id=<?= $address['Address_ID'] ?>#addressForm" class="btn btn-warning btn-sm" title="Edit Address">
-                                            <i class="bi bi-pencil-fill"></i>
+                                            <i class="bi bi-pencil-fill"></i> Edit
                                         </a>
                                         <a href="manageAddresses.php?user_id=<?= $userId ?>&delete_addr_id=<?= $address['Address_ID'] ?>" class="btn btn-danger btn-sm"
-                                           onclick="return confirm('Are you sure you want to delete address ID <?= $address['Address_ID'] ?>? This cannot be undone.')" title="Delete Address">
-                                            <i class="bi bi-trash-fill"></i>
+                                           onclick="return confirm('Are you sure you want to delete address ID <?= $address['Address_ID'] ?>? This cannot be undone and might affect past order records if not handled carefully.')" title="Delete Address">
+                                            <i class="bi bi-trash-fill"></i> Delete
                                         </a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                     </table>
-                </div><?php endif; ?>
-        </div></div><div class="card mt-4 border-secondary" id="addressForm">
-        <div class="card-header <?= $editingAddress ? 'bg-warning text-dark' : 'bg-success text-white' ?>">
+                </div>
+            <?php elseif (!empty($dbError)): /* Error fetching addresses */ ?>
+                <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="card mt-4 border-secondary" id="addressForm" style="max-width: 900px; margin: 2rem auto;">
+        <div class="card-header <?= $editingAddress ? 'bg-warning text-dark' : 'bg-primary text-white' ?>">
              <i class="bi <?= $editingAddress ? 'bi-pencil-square' : 'bi-plus-circle-fill' ?>"></i>
-             <?= $editingAddress ? 'Edit Address (ID: ' . htmlspecialchars($editingAddress['Address_ID']) . ')' : 'Add New Address' ?>
+             <?= $editingAddress ? 'Edit Address (ID: ' . htmlspecialchars($editingAddress['Address_ID']) . ')' : 'Add New Address for ' . htmlspecialchars($userInfo['Username']) ?>
         </div>
         <div class="card-body p-4">
             <?php if (!empty($formError)): ?>
                 <div class='alert alert-warning' role='alert'><?= htmlspecialchars($formError) ?></div>
             <?php endif; ?>
 
-            <form method="post" action="manageAddresses.php?user_id=<?= $userId ?>" class="row g-3 needs-validation" novalidate>
+            <form method="post" action="manageAddresses.php?user_id=<?= $userId ?><?= $editingAddress ? '#addressForm' : '' ?>" class="row g-3 needs-validation" novalidate>
                  <input type="hidden" name="action" value="<?= $editingAddress ? 'update_address' : 'add_address' ?>">
                  <?php if ($editingAddress): ?>
                     <input type="hidden" name="Address_ID" value="<?= htmlspecialchars($editingAddress['Address_ID']) ?>">
                  <?php endif; ?>
 
                  <div class="col-12">
-                    <label for="street" class="form-label">Street Address</label>
-                    <input type="text" id="street" name="Street_Address" class="form-control" required maxlength="150" value="<?= htmlspecialchars($editingAddress['Street_Address'] ?? '') ?>">
+                    <label for="street" class="form-label">Street Address <span class="text-danger">*</span></label>
+                    <input type="text" id="street" name="Street_Address" class="form-control" required maxlength="150" value="<?= htmlspecialchars($editingAddress['Street_Address'] ?? $_POST['Street_Address'] ?? '') ?>">
                      <div class="invalid-feedback">Street address is required.</div>
                  </div>
                  <div class="col-md-6">
-                    <label for="barangay" class="form-label">Barangay</label>
-                    <input type="text" id="barangay" name="Barangay" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['Barangay'] ?? '') ?>">
+                    <label for="barangay" class="form-label">Barangay <span class="text-danger">*</span></label>
+                    <input type="text" id="barangay" name="Barangay" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['Barangay'] ?? $_POST['Barangay'] ?? '') ?>">
                      <div class="invalid-feedback">Barangay is required.</div>
                  </div>
                  <div class="col-md-6">
-                    <label for="city" class="form-label">City / Municipality</label>
-                    <input type="text" id="city" name="City" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['City'] ?? '') ?>">
+                    <label for="city" class="form-label">City / Municipality <span class="text-danger">*</span></label>
+                    <input type="text" id="city" name="City" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['City'] ?? $_POST['City'] ?? '') ?>">
                      <div class="invalid-feedback">City / Municipality is required.</div>
                  </div>
                  <div class="col-md-6">
-                    <label for="province" class="form-label">Province</label>
-                    <input type="text" id="province" name="Province" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['Province'] ?? '') ?>">
+                    <label for="province" class="form-label">Province <span class="text-danger">*</span></label>
+                    <input type="text" id="province" name="Province" class="form-control" required maxlength="50" value="<?= htmlspecialchars($editingAddress['Province'] ?? $_POST['Province'] ?? '') ?>">
                      <div class="invalid-feedback">Province is required.</div>
                  </div>
                  <div class="col-md-6">
-                    <label for="zip" class="form-label">Zip Code</label>
-                    <input type="text" id="zip" name="Zip_code" class="form-control" required maxlength="10" value="<?= htmlspecialchars($editingAddress['Zip_code'] ?? '') ?>">
-                     <div class="invalid-feedback">Zip code is required.</div>
+                    <label for="zip" class="form-label">Zip Code <span class="text-danger">*</span></label>
+                    <input type="text" id="zip" name="Zip_code" class="form-control" required pattern="\d{4,10}" maxlength="10" value="<?= htmlspecialchars($editingAddress['Zip_code'] ?? $_POST['Zip_code'] ?? '') ?>">
+                     <div class="invalid-feedback">Valid Zip Code (4-10 digits) is required.</div>
                  </div>
                  <div class="col-12">
                     <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="Is_Default" value="1" id="isDefaultCheck" <?= isset($editingAddress['Is_Default']) && $editingAddress['Is_Default'] ? 'checked' : '' ?>>
+                        <input class="form-check-input" type="checkbox" name="Is_Default" value="1" id="isDefaultCheck"
+                            <?= (isset($editingAddress['Is_Default']) && $editingAddress['Is_Default']) || (isset($_POST['Is_Default']) && $_POST['Is_Default'] == '1') ? 'checked' : '' ?>>
                         <label class="form-check-label" for="isDefaultCheck">
                             Set as Default Address
                         </label>
                     </div>
                      <div class="form-text">Setting this as default will automatically unset any other default address for this user.</div>
                  </div>
-
 
                  <div class="col-12 text-end mt-3">
                      <?php if ($editingAddress): ?>
@@ -496,56 +445,74 @@ require 'adminNav.php'; // Assumes adminNav.php exists and starts HTML/HEAD/BODY
                     </button>
                  </div>
             </form>
-        </div></div></div> <footer>
-    <p>&copy; <?php echo date("Y"); ?> ABC|DB. All rights reserved. Admin Panel.</p>
-</footer>
+        </div>
+    </div>
+    <?php elseif (!$pdo && !empty($dbError)): ?>
+        <?php elseif (!$userInfo && $userId && empty($dbError)): ?>
+         <div class='alert alert-warning text-center'>User information could not be loaded. Cannot manage addresses.</div>
+    <?php endif; ?>
+</div>
+
+<?php require 'adminFooter.php'; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/2.0.7/js/dataTables.js"></script>
+<script src="https://cdn.datatables.net/2.0.7/js/dataTables.bootstrap5.js"></script>
+
 <script>
     (function () {
-        'use strict'; // Enable strict mode
+        'use strict';
 
-        // Auto-hide flash messages after 5 seconds
-        setTimeout(function() {
-            const alerts = document.querySelectorAll('#messageArea .alert-dismissible');
-            alerts.forEach(alert => {
-                if (document.body.contains(alert)) {
-                    bootstrap.Alert.getOrCreateInstance(alert).close();
+        $(document).ready(function() {
+            try {
+                if ($.fn.dataTable && document.getElementById('addressesTable')) {
+                    new DataTable('#addressesTable', {
+                        pageLength: 5, // Show fewer entries for addresses
+                        order: [[6, 'desc'], [0, 'asc']], // Sort by Default first, then ID
+                        columnDefs: [ { orderable: false, targets: 'no-sort' } ], // If you add a no-sort class to Actions TH
+                        language: {
+                            search: "_INPUT_",
+                            searchPlaceholder: "Filter addresses...",
+                            emptyTable: "No addresses found for this user.",
+                            lengthMenu: "Show _MENU_ addresses",
+                            info: "Showing _START_ to _END_ of _TOTAL_ addresses",
+                            infoEmpty: "Showing 0 addresses",
+                            infoFiltered: "(filtered from _MAX_ total addresses)",
+                            paginate: { "first": "&laquo;", "last": "&raquo;", "next": "&rsaquo;", "previous": "&lsaquo;" }
+                        }
+                    });
                 }
+            } catch (e) {
+                console.error("Error initializing DataTables for addresses:", e);
+                 $('#messageArea').prepend("<div class='alert alert-warning'>Could not initialize table features.</div>");
+            }
+
+            setTimeout(function() {
+                $('#messageArea .alert-dismissible').fadeOut('slow', function(){ $(this).remove(); });
+            }, 7000); // Auto-hide alerts after 7 seconds
+
+            const forms = document.querySelectorAll('.needs-validation');
+            Array.from(forms).forEach(form => {
+                form.addEventListener('submit', event => {
+                    if (!form.checkValidity()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                    form.classList.add('was-validated');
+                }, false);
             });
-        }, 5000);
 
-        // Standard Bootstrap Form Validation Script
-         const forms = document.querySelectorAll('.needs-validation');
-         Array.from(forms).forEach(form => {
-             form.addEventListener('submit', event => {
-                 if (!form.checkValidity()) {
-                     event.preventDefault();
-                     event.stopPropagation();
-                 }
-                 form.classList.add('was-validated');
-             }, false);
-         });
-
-
-         // If URL has #addressForm (from clicking Edit button), scroll to it
-         if(window.location.hash === '#addressForm') {
-             const formElement = document.getElementById('addressForm');
-             if (formElement) {
-                // Scroll after a short delay to ensure DOM is ready and any potential layout shifts
-                setTimeout(() => {
-                     formElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 150);
-             }
-         }
-    })(); // IIFE
+            if (window.location.hash === '#addressForm') {
+                const formElement = document.getElementById('addressForm');
+                if (formElement) {
+                   setTimeout(() => { formElement.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+                }
+            }
+        });
+    })();
 </script>
 
-</body>
-</html>
-<?php
-// Close connection if opened
-if ($pdo) {
-    $pdo = null;
-}
+</body> </html> <?php
+if ($pdo) { $pdo = null; }
 ?>
