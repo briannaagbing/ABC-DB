@@ -1,7 +1,7 @@
 <?php
 session_start(); // Start session
 
-// ---- ADDED: Redirect if already logged in ----
+// ---- Redirect if already logged in ----
 if (isset($_SESSION['user_id'])) {
     // User is already logged in. Determine where to redirect them.
     $redirect_message = "message=AlreadyLoggedIn";
@@ -9,24 +9,21 @@ if (isset($_SESSION['user_id'])) {
         if ($_SESSION['user_type_id'] == 1) { // Assuming 1 is Admin
             header("Location: adminHome.php?" . $redirect_message);
             exit();
-        } elseif ($_SESSION['user_type_id'] == 2) { // Assuming 2 is the standard customer/page1 user
-            header("Location: page1.php?" . $redirect_message);
+        } elseif ($_SESSION['user_type_id'] == 2) { // Assuming 2 is the standard customer
+            header("Location: page1.php?" . $redirect_message); // Or your main customer homepage
             exit();
         } else {
-            // For any other logged-in user type without a specific dashboard,
-            // you might send them to a generic home page or back to signIn if appropriate.
-            // For now, let's send them to signIn with a message.
+            // For any other logged-in user type without a specific dashboard
             header("Location: signIn.php?message=AlreadyLoggedInUnknownRole");
             exit();
         }
     } else {
-        // If user_id is set but user_type_id is missing (shouldn't ideally happen),
-        // it's safer to redirect to logout or login.
+        // If user_id is set but user_type_id is missing
         header("Location: signIn.php?error=SessionIncomplete");
         exit();
     }
 }
-// ---- END OF ADDED SECTION ----
+// ---- END OF REDIRECT SECTION ----
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
@@ -39,8 +36,7 @@ $formError = ''; // For displaying form validation/duplicate errors
 $formValues = []; // To re-populate form on error
 
 // ** Define the UserTypeID for new customer signups **
-// This ensures only UserTypeID 2 is created via this form.
-$customerUserTypeId = 2;
+$customerUserTypeId = 2; // Assuming 2 is the UserTypeID for standard customers
 
 try {
     // Establish PDO Connection
@@ -63,16 +59,16 @@ try {
         $email = trim(filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL));
         $username = trim($_POST['username'] ?? '');
         $raw_password = $_POST['password'] ?? '';
-        $confirm_password = $_POST['confirm_password'] ?? ''; // Get confirm password
-        $contact = preg_replace('/[^0-9+\-\s()]/', '', $_POST['contact_number'] ?? ''); // Basic sanitize
-        $dob = trim($_POST['dob'] ?? ''); // Date validation below
+        $confirm_password = $_POST['confirm_password'] ?? '';
+        $contact = preg_replace('/[^0-9+\-\s()]/', '', $_POST['contact_number'] ?? '');
+        $dob = trim($_POST['dob'] ?? '');
 
         // Address fields
         $street = trim($_POST['street'] ?? '');
         $barangay = trim($_POST['barangay'] ?? '');
         $city = trim($_POST['city'] ?? '');
         $province = trim($_POST['province'] ?? '');
-        $zipcode = trim(filter_input(INPUT_POST, 'zipcode', FILTER_SANITIZE_NUMBER_INT)); // Sanitize as number but keep as string for leading zeros if necessary for DB
+        $zipcode = trim(filter_input(INPUT_POST, 'zipcode', FILTER_SANITIZE_NUMBER_INT));
 
         // --- Server-side Validation ---
         if (empty($first)) $formError = 'First Name is required.';
@@ -103,14 +99,20 @@ try {
         // --- Check for Duplicates (Only if basic validation passed) ---
         if (empty($formError)) {
             try {
-                $check_sql = "SELECT Email, Username, Contact_number FROM Users WHERE Email = :email OR Username = :username OR Contact_number = :contact LIMIT 1";
+                // Check for duplicate Email, Username, or Contact_number
+                // Note: Contact_number is UNIQUE NULL in schema, meaning multiple NULLs are allowed,
+                // but if a value is provided, it must be unique.
+                $check_sql = "SELECT Email, Username, Contact_number FROM Users WHERE Email = :email OR Username = :username";
+                $params_check = [':email' => $email, ':username' => $username];
+
+                if (!empty($contact)) { // Only include contact_number in check if it's provided
+                    $check_sql .= " OR Contact_number = :contact";
+                    $params_check[':contact'] = $contact;
+                }
+                $check_sql .= " LIMIT 1";
+
                 $stmt_check = $pdo->prepare($check_sql);
-                $contactCheckValue = !empty($contact) ? $contact : uniqid('__no_match__', true);
-                $stmt_check->execute([
-                    ':email' => $email,
-                    ':username' => $username,
-                    ':contact' => $contactCheckValue
-                ]);
+                $stmt_check->execute($params_check);
                 $duplicate = $stmt_check->fetch();
 
                 if ($duplicate) {
@@ -126,7 +128,7 @@ try {
                     }
                 }
             } catch (PDOException $e) {
-                error_log("Sign Up Duplicate Check Error: " . $e->getMessage());
+                error_log("Sign Up Duplicate Check Error: " . $e->getMessage() . " (Code: " . $e->getCode() . ")");
                 $formError = "An error occurred checking existing details. Please try again.";
             }
         }
@@ -134,15 +136,19 @@ try {
         // --- Process Insertion (Only if validation passed and no duplicates) ---
         if (empty($formError)) {
             try {
-                $pdo->beginTransaction();
+                $pdo->beginTransaction(); // Start transaction
 
+                // Hash the password
                 $hashed_password = password_hash($raw_password, PASSWORD_DEFAULT);
                 if ($hashed_password === false) {
+                    // This should ideally not happen with standard PASSWORD_DEFAULT
                     throw new Exception("Password hashing failed internally.");
                 }
 
-                $insert_user = "INSERT INTO Users (UserTypeID, First_name, Last_name, Email, Password_hash, Username, Contact_number, Date_of_birth, IsActive, DateRegistered)
-                                VALUES (:user_type_id, :first, :last, :email, :password_hash, :username, :contact, :dob, TRUE, NOW())";
+                // ** CORRECTED INSERT STATEMENT for Users table **
+                // Removed DateRegistered column as `created_at` handles this automatically
+                $insert_user = "INSERT INTO Users (UserTypeID, First_name, Last_name, Email, Password_hash, Username, Contact_number, Date_of_birth, IsActive)
+                                VALUES (:user_type_id, :first, :last, :email, :password_hash, :username, :contact, :dob, TRUE)";
                 $user_stmt = $pdo->prepare($insert_user);
                 $user_inserted = $user_stmt->execute([
                     ':user_type_id' => $customerUserTypeId,
@@ -151,15 +157,17 @@ try {
                     ':email' => $email,
                     ':password_hash' => $hashed_password,
                     ':username' => $username,
-                    ':contact' => $contact ?: null,
-                    ':dob' => $dob ?: null
+                    ':contact' => $contact ?: null, // Insert NULL if contact is empty
+                    ':dob' => $dob ?: null       // Insert NULL if DOB is empty
                 ]);
 
                 if ($user_inserted) {
-                    $user_id = $pdo->lastInsertId();
+                    $user_id = $pdo->lastInsertId(); // Get the ID of the newly inserted user
 
-                    $insert_address = "INSERT INTO AddressTable (UserID, Street_Address, Barangay, City, Province, Zip_code)
-                                       VALUES (:user_id, :street, :barangay, :city, :province, :zipcode)";
+                    // Insert into AddressTable
+                    // UserID (FK), Street_Address, Barangay, City, Province, Zip_code are NOT NULL
+                    $insert_address = "INSERT INTO AddressTable (UserID, Street_Address, Barangay, City, Province, Zip_code, Is_Default)
+                                       VALUES (:user_id, :street, :barangay, :city, :province, :zipcode, TRUE)"; // Set as default address
                     $addr_stmt = $pdo->prepare($insert_address);
                     $address_inserted = $addr_stmt->execute([
                         ':user_id' => $user_id,
@@ -171,32 +179,42 @@ try {
                     ]);
 
                     if ($address_inserted) {
-                        $pdo->commit();
+                        $pdo->commit(); // Commit transaction if both inserts were successful
 
+                        // Regenerate session ID for security
                         session_regenerate_id(true);
+
+                        // Set session variables for the newly logged-in user
                         $_SESSION['user_id'] = $user_id;
                         $_SESSION['username'] = $username;
-                        $_SESSION['user_type_id'] = $customerUserTypeId;
+                        $_SESSION['user_type_id'] = $customerUserTypeId; // Set the type ID
 
+                        // Set a success message to display on the next page
                         $_SESSION['signup_success'] = "Account created successfully! Welcome, " . htmlspecialchars($first) . "!";
 
-                        header("Location: page1.php"); // Redirect to user's designated page (page1 for type 2)
+                        header("Location: page1.php"); // Redirect to user's designated page
                         exit();
                     } else {
+                        // This should ideally not be reached if DB constraints are fine and user_id is valid
                         throw new Exception("User account created, but failed to save address information.");
                     }
                 } else {
+                    // This should ideally not be reached if DB constraints are fine
                     throw new Exception("Failed to create user account.");
                 }
 
-            } catch (Exception $e) {
+            } catch (Exception $e) { // Catch both PDOException and general Exception
                  if ($pdo->inTransaction()) {
-                     $pdo->rollBack();
+                     $pdo->rollBack(); // Rollback transaction on error
                  }
-                 error_log("Sign Up Insertion/Transaction Error: " . $e->getMessage());
-                 if (stripos($e->getMessage(), 'duplicate entry') !== false || ($e instanceof PDOException && isset($e->errorInfo[1]) && $e->errorInfo[1] == 1062)) { // Check for PDO specific duplicate error code too
+                 // Log the detailed error for server-side debugging
+                 error_log("Sign Up Insertion/Transaction Error: " . $e->getMessage() . " (Code: " . $e->getCode() . ")");
+
+                 // Provide a user-friendly error message
+                 if (stripos($e->getMessage(), 'duplicate entry') !== false || ($e instanceof PDOException && isset($e->errorInfo[1]) && $e->errorInfo[1] == 1062)) {
                      $formError = "An account with that email, username, or contact number might already exist.";
                  } else {
+                     // Generic error for other issues (like the one being fixed)
                      $formError = "Registration failed due to a server error. Please try again later.";
                  }
             }
@@ -204,8 +222,9 @@ try {
     }
 
 } catch (PDOException $e) {
+    // This catches errors related to the initial database connection itself
     $dbError = "Database Connection failed. Please check configuration or contact support.";
-    error_log("Sign Up DB Connection Error: " . $e->getMessage());
+    error_log("Sign Up DB Connection Error: " . $e->getMessage() . " (Code: " . $e->getCode() . ")");
 }
 ?>
 <!DOCTYPE html>
@@ -217,8 +236,7 @@ try {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link rel="stylesheet" href="css/signUp.css">
-</head>
+    <link rel="stylesheet" href="css/signUp.css"> </head>
 <body class="bg-body-tertiary">
 
     <div class="container">
@@ -336,7 +354,7 @@ try {
                                 </div>
 
                                 <div class="col-12 mt-4">
-                                    <button type="submit" class="btn btn-success w-100 btn-lg" <?= !$pdo || !empty($dbError) ? 'disabled' : '' // Also disable if initial DB connection failed ?>>
+                                    <button type="submit" class="btn btn-success w-100 btn-lg" <?= !$pdo || !empty($dbError) ? 'disabled' : '' ?>>
                                         Create Account
                                     </button>
                                 </div>
@@ -369,10 +387,11 @@ try {
             const password = form.querySelector('#password');
             const confirmPassword = form.querySelector('#confirm_password');
 
+            // Custom validation for password match
             if (password && confirmPassword && password.value !== confirmPassword.value) {
-                 confirmPassword.setCustomValidity('Passwords do not match.');
+                 confirmPassword.setCustomValidity('Passwords do not match.'); // Set error
             } else if (confirmPassword) {
-                 confirmPassword.setCustomValidity(''); // Clear if they match or one is empty (handled by 'required')
+                 confirmPassword.setCustomValidity(''); // Clear error if they match or one is empty
             }
 
             if (!form.checkValidity()) {
@@ -383,15 +402,20 @@ try {
           }, false)
         })
 
+        // Real-time password match validation feedback (optional but good UX)
         const confirmPasswordInput = document.getElementById('confirm_password');
         const passwordInput = document.getElementById('password');
 
         function validatePasswordMatch() {
-            if (passwordInput && confirmPasswordInput) {
+            if (passwordInput && confirmPasswordInput) { // Ensure both fields exist
                 if (passwordInput.value !== confirmPasswordInput.value && confirmPasswordInput.value !== '') {
                     confirmPasswordInput.setCustomValidity('Passwords do not match.');
                 } else {
                     confirmPasswordInput.setCustomValidity('');
+                }
+                // Trigger validation feedback for the confirm password field if it's part of a form being validated
+                if (confirmPasswordInput.form && confirmPasswordInput.form.classList.contains('was-validated')) {
+                    confirmPasswordInput.reportValidity();
                 }
             }
         }
@@ -400,6 +424,7 @@ try {
             confirmPasswordInput.addEventListener('input', validatePasswordMatch);
         }
         if(passwordInput) {
+            // Also re-validate confirm_password when the main password changes
             passwordInput.addEventListener('input', validatePasswordMatch);
         }
 

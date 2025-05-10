@@ -23,6 +23,7 @@ DROP TABLE IF EXISTS ProductImages;
 DROP TABLE IF EXISTS ProductDescriptions;
 DROP TABLE IF EXISTS ProductTable;
 DROP TABLE IF EXISTS CategoryTable;
+DROP TABLE IF EXISTS PaymentTable;
 -- Finally, drop the user-related tables being replaced/created
 DROP TABLE IF EXISTS UserTable;     -- Will be merged
 DROP TABLE IF EXISTS AdminTable;    -- Will be merged

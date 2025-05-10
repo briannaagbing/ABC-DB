@@ -1,3 +1,4 @@
+
         /* --- Base Layout Styles (Consistent User Layout) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
@@ -6,64 +7,82 @@
         header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
         .header-left { min-width: 50px; /* Keep empty for layout */ }
         .header-right { display: flex; align-items: center; gap: 10px; }
-        /* Removed search bar styles */
         .nav-button { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
         .nav-button i { font-size: 1.2em; }
         .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
 
         /* Sidenav */
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; }
+        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; overflow-x: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; transition: width 0.3s ease; }
+         .sidenav:hover { overflow-y: auto; }
         .sidenav .logo-container { padding: 15px 15px 15px 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
         .sidenav .logo { max-width: 70%; height: auto; }
         .sidenav-links { flex-grow: 1; overflow-y: auto; }
-        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
+        .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease, border-left-color 0.2s ease; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; border-left: 3px solid transparent; }
         .sidenav a span{ display: inline-block; line-height: 1.3; }
         .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
         .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
         .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
         .sidenav .ask-us-section, .sidenav .about-section, .sidenav .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
-        .sidenav .ask-us-section a, .sidenav .about-section a { color: #adb5bd; }
-        .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d; }
-        .sidenav .ask-us-section a.active, .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2; font-weight: bold; }
-        .sidenav .logout-section a { color: #ffc107; }
-        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107; }
+        .sidenav .ask-us-section a, .sidenav .about-section a { color: #adb5bd; border-left-color: transparent !important; }
+        .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d !important; }
+        .sidenav .ask-us-section a.active, .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2 !important; font-weight: bold; }
+        .sidenav .logout-section a { color: #ffc107; border-left-color: transparent !important; }
+        .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107 !important; }
 
-        /* Footer (like userAcc - with margin) */
-        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; }
+        /* Footer */
+        footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; transition: margin-left 0.3s ease, width 0.3s ease;}
 
         /* Main Content Area */
-        .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); }
+        .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); transition: margin-left 0.3s ease, width 0.3s ease; }
         .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
 
         /* --- Checkout Specific Container Styles --- */
         .checkout-container { display: flex; flex-wrap: wrap; gap: 30px; max-width: 1200px; margin: 0 auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
         .checkout-form { flex: 1.5; min-width: 300px; }
 
-        /* --- Order Summary Sidenav Styles (Specific to Checkout) --- */
+        /* --- Order Summary Sidenav Styles --- */
         .order-summary-sidenav { flex: 1; min-width: 300px; background-color: #f9f9f9; padding: 20px; border: 1px solid #ddd; border-radius: 5px; height: fit-content; }
         .order-summary-sidenav h3 { margin-top: 0; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 15px; }
         .order-summary-sidenav ul { list-style: none; padding: 0; margin: 0 0 15px 0; }
         .order-summary-sidenav li { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 1em; }
         .order-summary-sidenav li span:first-child { flex-basis: 70%; margin-right: 10px; word-break: break-word; }
         .order-summary-sidenav li span:last-child { text-align: right; white-space: nowrap; }
+        .order-summary-sidenav .subtotal-line, .order-summary-sidenav .shipping-line { display: flex; justify-content: space-between; margin-top:5px; }
         .order-summary-sidenav .total { font-weight: bold; font-size: 1.2em; border-top: 1px solid #ccc; padding-top: 10px; margin-top: 15px; display: flex; justify-content: space-between; }
 
-        /* --- Other Form/Message Styles --- */
+
+        /* --- Form/Message Styles --- */
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
-        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .form-group input, .form-group select, .form-control, .form-select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .alert { padding: 15px; margin-bottom: 20px; border-radius: 5px; word-wrap: break-word; border: 1px solid transparent; }
+        .empty-cart { text-align: center; color: #666; margin-top: 1rem; }
         button[type="submit"] { background-color: #28a745; color: white; padding: 12px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 1em; transition: background-color 0.2s; }
         button[type="submit"]:hover { background-color: #218838; }
         button[type="submit"]:disabled { background-color: #aaa; cursor: not-allowed; }
-        .message { padding: 15px; margin-bottom: 20px; border-radius: 5px; word-wrap: break-word; }
-        .message.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-        .message.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
-        .empty-cart { text-align: center; color: #666; margin-top: 1rem; }
 
-        /* --- Responsive Styles (Consistent) --- */
+         /* --- Address Selection Styles --- */
+         .address-selection { margin-bottom: 20px; border: 1px solid #eee; padding: 15px; border-radius: 5px; background-color: #fdfdfd;}
+         .address-selection h5 { margin-top: 0; margin-bottom: 15px; }
+         .address-option { margin-bottom: 10px; padding: 10px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; transition: background-color 0.2s ease; }
+         .address-option:has(input[type="radio"]:checked) { background-color: #e7f1ff; border-color: #9cbbff; }
+         .address-option label { display: block; font-weight: normal; margin-bottom: 0; cursor: pointer; }
+         .address-option input[type="radio"] { margin-right: 10px; vertical-align: top; }
+         .address-option p { margin: 2px 0 2px 25px; font-size: 0.95em; color: #333; }
+         #new-address-fields { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc; }
+
+        /* --- Responsive Styles --- */
          @media (max-width: 992px) {
              .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; } .sidenav .logout-section span { display: none; } .sidenav .about-section span { display: none; } .sidenav .ask-us-section span { display: none; }
-             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; } .sidenav a i { margin-right: 0; font-size: 1.5em; }
+             .sidenav a { padding: 10px 0; justify-content: center; gap: 0; border-left-width: 0; border-right: 3px solid transparent; transition: background-color 0.2s ease, color 0.2s ease, border-right-color 0.2s ease; }
+             .sidenav a:hover { border-left-color: transparent; border-right-color: #555; }
+             .sidenav a.active { border-left-color: transparent; border-right-color: #4a90e2; }
+             .sidenav .ask-us-section a, .sidenav .about-section a { border-right-color: transparent !important;}
+             .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { border-right-color: #6c757d !important; }
+             .sidenav .ask-us-section a.active, .sidenav .about-section a.active { border-right-color: #4a90e2 !important; }
+             .sidenav .logout-section a { border-right-color: transparent !important; }
+             .sidenav .logout-section a:hover { border-right-color: #ffc107 !important; }
+             .sidenav a i { margin-right: 0; font-size: 1.5em; }
              .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
              footer { margin-left: 60px; width: calc(100% - 60px); }
          }
