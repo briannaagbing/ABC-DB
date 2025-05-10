@@ -7,12 +7,15 @@ if (session_status() === PHP_SESSION_NONE) {
 // --- Ensure required variables are available ---
 $pageTitle = $pageTitle ?? 'ABC|DB';
 $currentPage = $currentPage ?? basename($_SERVER['PHP_SELF']);
-$userFirstName = $userFirstName ?? 'Guest'; // Default for guest or if fetch fails
 $userId = $_SESSION['user_id'] ?? null;
 $userTypeId = isset($_SESSION['user_type_id']) ? (int)$_SESSION['user_type_id'] : null;
 
+// If a user is logged in, try to get their first name, default to 'User' if not available
+// The previous 'Guest' default is removed as this nav is now for logged-in users.
+$userFirstName = $userFirstName ?? ($_SESSION['user_firstname'] ?? 'User'); 
+
 $customerUserTypeId = 2; // Define the customer user type ID
-// $adminUserTypeId = 1; // This is no longer strictly needed here if we remove its specific blocks
+// $adminUserTypeId = 1; // Retained if needed for other logic, but admin-specific nav items were previously removed.
 
 // --- Sidenav Category Data (Defaults) ---
 $categories = isset($categories) && is_array($categories) ? $categories : [];
@@ -23,24 +26,14 @@ $defaultIcon = $category_icons['Default'] ?? 'bi bi-tag-fill';
 $searchPlaceholderText = isset($category_name) ? "Search in " . htmlspecialchars($category_name, ENT_QUOTES, 'UTF-8') : "Search Products";
 $searchCategoryIdValue = isset($category_id) ? htmlspecialchars($category_id, ENT_QUOTES, 'UTF-8') : "";
 
-// --- Notification logic was removed in the previous step ---
-
-// Function to format time ago (kept in case it's used elsewhere)
+// Function to format time ago
 function time_ago($timestamp) {
     if (!$timestamp) return 'N/A';
     $time_ago = strtotime($timestamp);
     if ($time_ago === false) return htmlspecialchars($timestamp);
-
-    $current_time = time();
-    $time_difference = $current_time - $time_ago;
-    $seconds = $time_difference;
-    $minutes = round($seconds / 60);
-    $hours   = round($seconds / 3600);
-    $days    = round($seconds / 86400);
-    $weeks   = round($seconds / 604800);
-    $months  = round($seconds / 2629440);
-    $years   = round($seconds / 31553280);
-
+    $current_time = time(); $time_difference = $current_time - $time_ago; $seconds = $time_difference;
+    $minutes = round($seconds / 60); $hours   = round($seconds / 3600); $days    = round($seconds / 86400);
+    $weeks   = round($seconds / 604800); $months  = round($seconds / 2629440); $years   = round($seconds / 31553280);
     if ($seconds <= 60) { return "just now"; }
     else if ($minutes <= 60) { return ($minutes == 1) ? "1 min ago" : "$minutes mins ago"; }
     else if ($hours <= 24) { return ($hours == 1) ? "1 hr ago" : "$hours hrs ago"; }
@@ -60,8 +53,6 @@ function time_ago($timestamp) {
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="css/base_design.css">
     <link rel="stylesheet" href="css/pages.css">
     <link rel="stylesheet" href="css/checkout.css">
@@ -70,6 +61,7 @@ function time_ago($timestamp) {
     <link rel="stylesheet" href="css/userOrders.css">
     <link rel="stylesheet" href="css/userOrderDetails.css">
     <?php
+        // These specific CSS includes can remain as they are page-dependent
         if ($currentPage === 'userOrders.php' || $currentPage === 'adminOrders.php') echo '<link rel="stylesheet" href="css/userOrders.css">';
         if ($currentPage === 'contact.php') echo '<link rel="stylesheet" href="css/contact.css">';
         if ($currentPage === 'userCart.php') echo '<link rel="stylesheet" href="css/userCart.css">';
@@ -119,7 +111,7 @@ function time_ago($timestamp) {
 
 
         .main { margin-left: 190px; padding: 20px; width: calc(100% - 190px); flex-grow: 1; transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out; }
-        footer { margin-left: 190px; padding: 15px 0; background-color: #343a40; color: white; text-align: center; font-size: 0.9em; transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out; }
+        footer { margin-left: 190px; padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; font-size: 0.9em; transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out; }
 
         body.sidenav-collapsed .sidenav { width: 60px; }
         body.sidenav-collapsed .sidenav .sidenav-toggle-container { border-bottom-width: 0; }
@@ -142,7 +134,7 @@ function time_ago($timestamp) {
              .header-right #searchForm { width: 100%; margin-bottom: 10px; text-align: center; }
              .header-right #searchInput { min-width: unset; width: 80%; }
              .main { margin-left: 0; width: 100%; } footer { margin-left: 0; width: 100%; }
-             .sidenav { display: none; }
+             .sidenav { display: none; } /* Sidenav is hidden on small screens */
              body.sidenav-collapsed .main, body.sidenav-collapsed footer { margin-left: 0; width: 100%; }
          }
     </style>
@@ -153,16 +145,15 @@ function time_ago($timestamp) {
 
 <header>
     <div class="header-left">
-        <a href="<?= (!$userId) ? 'Home2.php' : (($userTypeId === $customerUserTypeId) ? 'page1.php' : 'Home2.php') // Admins default to Home2 if not customer
-                     // If you had an admin default page and UserTypeID 1 was still checked, it would be:
-                     // ($userTypeId === $customerUserTypeId) ? 'page1.php' : (($userTypeId === 1) ? 'adminHome.php' : 'Home2.php')
+        <?php // Assuming $userId will be set if this nav is included for a logged-in user page ?>
+        <a href="<?= ($userTypeId === $customerUserTypeId) ? 'page1.php' : 'Home2.php' // Logged-in non-customers go to Home2.php
+                     // If you had a specific admin home:
+                     // ($userTypeId === $customerUserTypeId) ? 'page1.php' : (($userTypeId === 1 /*ADMIN_TYPE_ID*/) ? 'adminHome.php' : 'page1.php') 
                   ?>" class="header-logo-link">
             <img src="pics/whitelogo.png" alt="ABC|DB Logo" id="headerLogo">
         </a>
-        <?php if ($userId): ?>
+        <?php if ($userId): // Greeting only shown if user is logged in ?>
             <span class="greeting">Hello, <?= htmlspecialchars($userFirstName, ENT_QUOTES, 'UTF-8') ?>!</span>
-        <?php else: ?>
-             <span style="margin-left: 15px;">&nbsp;</span>
         <?php endif; ?>
     </div>
     <div class="header-right">
@@ -176,7 +167,7 @@ function time_ago($timestamp) {
              <?php endif; ?>
         </form>
 
-        <?php if ($userId && $userTypeId === $customerUserTypeId): // Links only for UserTypeID 2 (Customers) ?>
+        <?php if ($userId && $userTypeId === $customerUserTypeId): // Links only for logged-in Customers ?>
             <a href="userCart.php" class="nav-button <?= ($currentPage === 'userCart.php') ? 'active' : '' ?>" aria-label="View Cart" title="Cart">
                 <i class="bi bi-cart-fill"></i> <span class="nav-text">Cart</span>
             </a>
@@ -186,16 +177,9 @@ function time_ago($timestamp) {
             <a href="userAcc.php" class="nav-button <?= ($currentPage === 'userAcc.php') ? 'active' : '' ?>" aria-label="My Account" title="My Account">
                 <i class="bi bi-person-circle"></i> <span class="nav-text">Account</span>
             </a>
-        <?php endif; // End customer-specific links. Admin (UserTypeID 1) links were removed. ?>
-
-        <?php if (!$userId) : // Links for Guests ?>
-            <a href="signIn.php" class="nav-button <?= ($currentPage === 'signIn.php') ? 'active' : '' ?>" aria-label="Sign In" title="Sign In">
-                <i class="bi bi-box-arrow-in-right"></i> <span class="nav-text">Sign In</span>
-            </a>
-            <a href="signUp.php" class="nav-button <?= ($currentPage === 'signUp.php') ? 'active' : '' ?>" aria-label="Sign Up" title="Sign Up">
-                <i class="bi bi-person-plus-fill"></i> <span class="nav-text">Sign Up</span>
-            </a>
         <?php endif; ?>
+        
+        <?php // Guest-specific Sign In / Sign Up links are REMOVED ?>
     </div>
 </header>
 
@@ -208,9 +192,9 @@ function time_ago($timestamp) {
 
      <div class="sidenav-links">
          <?php
-         // Product categories in sidenav: Show to guests and UserTypeID 2 (customers)
-         // Other logged-in users (like Admins, UserTypeID 1) will not see these categories via this nav.
-         if (!$userId || $userTypeId === $customerUserTypeId):
+         // Product categories in sidenav: Now only shown to logged-in customers.
+         // If other logged-in user types should see them, adjust $userTypeId condition.
+         if ($userId && $userTypeId === $customerUserTypeId):
              if (!empty($categories) && is_array($categories)) {
                  foreach ($categories as $name => $link) {
                      $link = is_string($link) ? $link : '#';
@@ -220,7 +204,6 @@ function time_ago($timestamp) {
                      echo "<a href='" . htmlspecialchars($link) . "' class='$isActive' title='" . htmlspecialchars($name) . "'><i class='" . htmlspecialchars($iconClass) . "'></i><span>" . htmlspecialchars($name) . "</span></a>";
                  }
              }
-         // The elseif for UserTypeID === 1 was removed here.
          endif;
          ?>
      </div>
@@ -252,8 +235,8 @@ function time_ago($timestamp) {
         function applySidenavState() {
             try {
                 const isCollapsed = localStorage.getItem(SIDENAV_COLLAPSED_KEY) === 'true';
-                if (window.innerWidth <= 992) {
-                    body.classList.remove('sidenav-collapsed');
+                if (window.innerWidth <= 768) { // Adjusted breakpoint to match CSS for hiding sidenav
+                    body.classList.remove('sidenav-collapsed'); // Ensure not collapsed if sidenav itself is hidden
                 } else if (isCollapsed) {
                     body.classList.add('sidenav-collapsed');
                 } else {
@@ -267,7 +250,7 @@ function time_ago($timestamp) {
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
                 body.classList.toggle('sidenav-collapsed');
-                if (window.innerWidth > 992) {
+                if (window.innerWidth > 768) { // Only save state if sidenav is potentially visible
                     try {
                         localStorage.setItem(SIDENAV_COLLAPSED_KEY, body.classList.contains('sidenav-collapsed'));
                     } catch (e) {
@@ -281,19 +264,10 @@ function time_ago($timestamp) {
 
         applySidenavState();
         window.addEventListener('resize', applySidenavState);
-
-        const searchForm = document.getElementById('searchForm');
-        // const searchInput = document.getElementById('searchInput'); // Not explicitly used here if form submits normally
-        if (searchForm) {
-            searchForm.addEventListener('submit', function(event) {
-                // This allows the form to submit naturally to its action="searchResults.php"
-                // You can add client-side validation here if needed, e.g., to prevent empty search
-                // const query = searchInput.value.trim();
-                // if (!query) {
-                //     event.preventDefault();
-                // }
-            });
-        }
+        
+        // Search form can submit normally, client-side validation is optional
+        // const searchForm = document.getElementById('searchForm');
+        // if (searchForm) { /* ... */ }
     });
 </script>
 </body>
