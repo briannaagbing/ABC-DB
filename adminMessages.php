@@ -1,51 +1,43 @@
 <?php
 // adminMessages.php - Manage User Contact Messages
 
-// ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
 // error_reporting(E_ALL);
 // ini_set('display_errors', 1);
-// ***************************************************************
 
 session_start();
 
 // 1. Check Admin Authentication & Authorization
-// =============================================
 $isAdmin = false;
-$adminTypeId = 1; // Define the Admin UserTypeID
+$adminTypeId = 1; 
 
 if (isset($_SESSION['user_id']) && isset($_SESSION['user_type_id'])) {
-    if ((int)$_SESSION['user_type_id'] === $adminTypeId) { // Strict integer comparison
+    if ((int)$_SESSION['user_type_id'] === $adminTypeId) {
         $isAdmin = true;
     }
 }
 
 if (!$isAdmin) {
-    // For AJAX requests
     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-        http_response_code(403); // Forbidden
+        http_response_code(403); 
         header('Content-Type: application/json');
         $ajaxMessage = isset($_SESSION['user_id']) ? 'Access denied. Admin privileges required.' : 'Authentication required.';
         echo json_encode(['success' => false, 'message' => $ajaxMessage]);
         exit;
     } else {
-        // Standard browser request - set flash message and redirect
-        if (isset($_SESSION['user_id'])) { // User is logged in but not an admin
+        if (isset($_SESSION['user_id'])) { 
             $_SESSION['redirect_message'] = "Access denied. You do not have permission to access this administrative page.";
             $_SESSION['redirect_message_type'] = 'danger';
-        } else { // User is not logged in at all
+        } else { 
             $_SESSION['redirect_message'] = "Please log in as an administrator to access this page.";
             $_SESSION['redirect_message_type'] = 'warning';
         }
-        header("Location: signIn.php"); // Redirect to sign-in, which can display the message
+        header("Location: signIn.php"); 
         exit();
     }
 }
-// $loggedInUserId = $_SESSION['user_id']; // Available if needed for specific checks
-// =============================================
+// $loggedInUserId = $_SESSION['user_id'];
 
-// --- Helper Function for JSON responses ---
 function send_json_response($success, $message, $httpCode = 200, $data = []) {
-    // Check if headers already sent, common issue in AJAX responses if there's prior output
     if (PHP_SAPI !== 'cli' && !headers_sent()) {
         http_response_code($httpCode);
         header('Content-Type: application/json');
@@ -58,19 +50,16 @@ function send_json_response($success, $message, $httpCode = 200, $data = []) {
     exit();
 }
 
-// --- Configuration & DB Connection ---
 $host = "localhost";
-$db_username = "root"; // Renamed for clarity
-$db_password = "";     // Renamed for clarity
+$db_username = "root"; 
+$db_password = "";     
 $database = "ABC_DB";
 $pdo = null;
 $dbError = '';
 $messageStatuses = ['New', 'Read', 'Responded', 'Closed'];
-
 $activeMessages = [];
 $closedMessages = [];
 
-// --- Connect to Database ---
 try {
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
     $pdo = new PDO($dsn, $db_username, $db_password, [
@@ -82,17 +71,12 @@ try {
     $dbError = "Database Connection failed: " . $e->getMessage();
     error_log("Admin Messages Page DB Error: " . $e->getMessage());
     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-         send_json_response(false, 'Database connection error.', 500); // For AJAX on initial connection fail
+         send_json_response(false, 'Database connection error.', 500);
     }
-    $pdo = null; // Ensure PDO is null so page doesn't try to use it
+    $pdo = null; 
 }
 
-// ======================================================
-// --- PROCESS AJAX MESSAGE STATUS UPDATE ---
-// ======================================================
 if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_message_status') {
-    // Admin check already performed at the top of the script for general page access.
-    // For AJAX, this specific re-check is good defense in depth.
     if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_type_id']) || (int)$_SESSION['user_type_id'] !== $adminTypeId) {
          send_json_response(false, 'Admin privileges required for this action.', 403);
     }
@@ -118,13 +102,13 @@ if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['
         $pdo->commit();
 
         if ($updatedCount > 0) {
-            $_SESSION['flash_message'] = "Message #$messageId status updated to '$newStatus'."; // For page reload
+            $_SESSION['flash_message'] = "Message #$messageId status updated to '$newStatus'.";
             send_json_response(true, "Message #$messageId status updated to '$newStatus'.", 200);
         } else {
              $checkStmt = $pdo->prepare("SELECT Status FROM ContactMessages WHERE MessageID = ?");
              $checkStmt->execute([$messageId]);
              $currentDbStatus = $checkStmt->fetchColumn();
-             if($currentDbStatus === $newStatus) { // Strict comparison
+             if($currentDbStatus === $newStatus) { 
                  send_json_response(true, "Message #$messageId status already set to '$newStatus'. No change made.", 200);
              } else {
                  send_json_response(false, "Message #$messageId not found, or no update was performed.", 404);
@@ -144,22 +128,18 @@ if ($pdo && !$dbError && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['
     }
 }
 
-
-// ==============================================
-// --- REGULAR PAGE LOAD DATA FETCHING ---
-// ==============================================
-if ($pdo && empty($dbError)) { // Proceed only if DB connection okay
+if ($pdo && empty($dbError)) { 
     try {
         $sqlMessages = "
             SELECT
                 cm.MessageID, cm.UserID, cm.SenderName, cm.SenderEmail, cm.Subject, cm.Message,
                 cm.SubmittedAt, cm.Status,
-                u.Username AS CustomerUsername, -- Username of the customer if UserID is linked
-                CONCAT(u.First_name, ' ', u.Last_name) AS CustomerFullName -- Full name of customer
+                u.Username AS CustomerUsername,
+                CONCAT(u.First_name, ' ', u.Last_name) AS CustomerFullName
             FROM ContactMessages cm
-            LEFT JOIN Users u ON cm.UserID = u.UserID -- LEFT JOIN to include messages from non-users
+            LEFT JOIN Users u ON cm.UserID = u.UserID 
             ORDER BY cm.SubmittedAt DESC";
-        $stmtMessages = $pdo->query($sqlMessages); // No user input, query() is safe
+        $stmtMessages = $pdo->query($sqlMessages); 
         $allMessages = $stmtMessages->fetchAll();
 
         foreach ($allMessages as $msg) {
@@ -169,49 +149,40 @@ if ($pdo && empty($dbError)) { // Proceed only if DB connection okay
                 $activeMessages[] = $msg;
             }
         }
-
     } catch (PDOException $e) {
         $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching messages: " . $e->getMessage();
         error_log("Admin Messages DB Fetch Error: " . $e->getMessage());
-        $activeMessages = []; $closedMessages = []; // Ensure empty on error
+        $activeMessages = []; $closedMessages = []; 
     }
-} else if (!$pdo && empty($dbError)) { // If $pdo is null, but $dbError not set by initial try-catch
+} else if (!$pdo && empty($dbError)) { 
     $dbError = "Database connection is not available. Cannot load messages.";
 }
 
-// --- Page Setup Variables for Navigation ---
-$pageTitle = "Manage User Messages"; // More specific title
-$currentPage = basename($_SERVER['PHP_SELF']); // adminMessages.php
-// $admin_username for adminNav.php is typically handled by adminNav.php itself
+$pageTitle = "Manage User Messages"; 
+$currentPage = basename($_SERVER['PHP_SELF']); 
 
-// --- Flash messages from session ---
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 
-require 'adminNav.php'; // Assumes this includes HTML head, body start, header, sidenav
+require 'adminNav.php'; 
 ?>
     <style>
-        /* Base Admin Layout Styles should be in a shared CSS file included by adminNav.php */
-        /* Styles specific to this adminMessages.php page */
         .table-container { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-top: 1.5rem; overflow-x: auto; }
-        .table th, .table td { vertical-align: middle; font-size: 0.9em; } /* Slightly smaller font */
+        .table th, .table td { vertical-align: middle; font-size: 0.9em; }
         .table thead th { background-color: #343a40; color: #fff; white-space: nowrap;}
         .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; }
         .message-snippet { max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: middle; }
         .status-select { min-width: 120px; max-width: 150px; display: inline-block; height: calc(1.5em + 0.5rem + 2px); padding: .25rem .5rem; font-size: .875rem; }
         .status-spinner { vertical-align: middle; margin-left: 5px; width: 1rem; height: 1rem; }
-        /* Status text colors as badges or direct text */
-        .status-badge { padding: 0.3em 0.6em; font-size: 0.85em; border-radius: 0.25rem; color: white; }
-        .status-new { background-color: #0d6efd; } /* Bootstrap Primary Blue */
-        .status-read { background-color: #6c757d; } /* Bootstrap Secondary Gray */
-        .status-responded { background-color: #198754; } /* Bootstrap Success Green */
-        .status-closed { background-color: #adb5bd; color: #212529;} /* Bootstrap Light Gray with dark text */
-        .status-unknown { background-color: #e9ecef; color: #495057; } /* Lighter Gray */
         .modal-header { background-color: #343a40; color:white; }
         .modal-title i { margin-right: 8px; }
+        #modalMessageBody { white-space: pre-wrap; background-color: #f8f9fa; padding: 15px; border-radius: 5px; max-height: 400px; overflow-y: auto; border: 1px solid #dee2e6; }
     </style>
 </head> <body> <div class="main">
-    <div style="text-align: center;"><h2><i class="bi bi-envelope-paper-fill"></i> User Messages</h2></div>
+    <div class="container-fluid page-header-container">
+        <h2 class="page-title"><i class="bi bi-envelope-paper-fill"></i> User Messages</h2>
+    </div>
+
 
     <div id="messageArea" class="container-fluid" style="max-width: 1320px; margin: 0 auto;">
         <?php if (!empty($dbError) && !$pdo): ?>
@@ -231,23 +202,20 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
                     <table id="messagesTableActive" class="table table-striped table-bordered table-hover" style="width:100%;">
                         <thead class="table-dark">
                             <tr>
-                                <th>ID</th>
-                                <th>Date</th>
-                                <th>From</th>
-                                <th>Contact Email</th>
-                                <th>Subject</th>
-                                <th>Message Snippet</th>
-                                <th style="min-width: 180px;">Status</th> <th class="text-center">Action</th>
+                                <th>ID</th><th>Date</th><th>From</th><th>Contact Email</th>
+                                <th>Subject</th><th>Message Snippet</th><th style="min-width: 180px;">Status</th><th class="text-center">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (!empty($activeMessages)): ?>
                                 <?php foreach ($activeMessages as $msg):
-                                    $displayName = htmlspecialchars($msg['SenderName'] ?? 'Guest');
                                     $displaySubtext = '';
-                                    if (!empty($msg['UserID'])) {
-                                        $displayName = !empty(trim($msg['CustomerFullName'])) ? htmlspecialchars(trim($msg['CustomerFullName'])) : htmlspecialchars($msg['CustomerUsername'] ?? 'Registered User');
+                                    if (!empty($msg['UserID'])) { // Registered User
+                                        $displayName = (!empty(trim($msg['CustomerFullName'])) ? htmlspecialchars(trim($msg['CustomerFullName'])) : '') ?: htmlspecialchars($msg['CustomerUsername'] ?? 'Registered User (ID: '.$msg['UserID'].')');
                                         $displaySubtext = htmlspecialchars($msg['CustomerUsername'] ? '@'.$msg['CustomerUsername'] : '(User ID: '.$msg['UserID'].')');
+                                    } else { // Non-registered sender (public contact form)
+                                        $displayName = htmlspecialchars($msg['SenderName'] ?? 'Name Not Provided');
+                                        // $displaySubtext = '(Public Submission)'; // Optional subtext
                                     }
                                 ?>
                                     <tr id="message-row-<?= $msg['MessageID'] ?>">
@@ -274,6 +242,8 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr><td colspan="8" class="text-center">No active messages found.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -287,25 +257,20 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
                 <div class="table-responsive">
                     <table id="messagesTableClosed" class="table table-striped table-bordered table-hover" style="width:100%;">
                         <thead class="table-dark">
-                            <tr>
-                                <th>ID</th>
-                                <th>Date</th>
-                                <th>From</th>
-                                <th>Contact Email</th>
-                                <th>Subject</th>
-                                <th>Message Snippet</th>
-                                <th style="min-width: 180px;">Status</th>
-                                <th class="text-center">Action</th>
+                             <tr>
+                                <th>ID</th><th>Date</th><th>From</th><th>Contact Email</th>
+                                <th>Subject</th><th>Message Snippet</th><th style="min-width: 180px;">Status</th><th class="text-center">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if (!empty($closedMessages)): ?>
                                 <?php foreach ($closedMessages as $msg):
-                                    $displayName = htmlspecialchars($msg['SenderName'] ?? 'Guest');
-                                    $displaySubtext = '';
-                                    if (!empty($msg['UserID'])) {
-                                        $displayName = !empty(trim($msg['CustomerFullName'])) ? htmlspecialchars(trim($msg['CustomerFullName'])) : htmlspecialchars($msg['CustomerUsername'] ?? 'Registered User');
+                                     $displaySubtext = '';
+                                    if (!empty($msg['UserID'])) { // Registered User
+                                        $displayName = (!empty(trim($msg['CustomerFullName'])) ? htmlspecialchars(trim($msg['CustomerFullName'])) : '') ?: htmlspecialchars($msg['CustomerUsername'] ?? 'Registered User (ID: '.$msg['UserID'].')');
                                         $displaySubtext = htmlspecialchars($msg['CustomerUsername'] ? '@'.$msg['CustomerUsername'] : '(User ID: '.$msg['UserID'].')');
+                                    } else { // Non-registered sender
+                                        $displayName = htmlspecialchars($msg['SenderName'] ?? 'Name Not Provided');
                                     }
                                 ?>
                                     <tr id="closed-message-row-<?= $msg['MessageID'] ?>">
@@ -332,30 +297,28 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
+                             <?php else: ?>
+                                <tr><td colspan="8" class="text-center">No closed messages found.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
             </div>
         </div>
-
-    <?php elseif (!$pdo && !empty($dbError)): ?>
-        <?php endif; ?>
+    <?php endif; // End if ($pdo && empty($dbError)) ?>
 
 </div> <div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
-         <div class="modal-header bg-dark text-white">
-             <h5 class="modal-title" id="messageModalLabel"><i class="bi bi-envelope-open-fill"></i> Message Details</h5>
-             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-         </div>
+         <div class="modal-header"> <h5 class="modal-title" id="messageModalLabel"><i class="bi bi-envelope-open-fill"></i> Message Details</h5>
+             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button> </div>
          <div class="modal-body">
-             <p><strong>From:</strong> <span id="modalFromName"></span> (<a href="#" id="modalFromEmailLink" target="_blank"></a>)</p>
+             <p><strong>From:</strong> <span id="modalFromName"></span> (<a href="#" id="modalFromEmailLink" target="_blank" rel="noopener noreferrer"></a>)</p>
              <p><strong>Date Received:</strong> <span id="modalDate"></span></p>
              <p><strong>Subject:</strong> <span id="modalSubject"></span></p>
              <hr>
              <p><strong>Message:</strong></p>
-             <div id="modalMessageBody" style="white-space: pre-wrap; background-color: #f8f9fa; padding: 15px; border-radius: 5px; max-height: 400px; overflow-y: auto; border: 1px solid #dee2e6;"></div>
+             <div id="modalMessageBody"></div>
              <hr>
              <p><strong>Current Status:</strong> <span id="modalCurrentStatus" class="fw-bold"></span></p>
          </div>
@@ -367,10 +330,11 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
   </div>
 </div>
 
-<?php require 'adminFooter.php'; // Assumes this handles closing </body> and </html> ?>
+<?php require 'adminFooter.php'; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/2.0.7/css/dataTables.bootstrap5.css">
 <script src="https://cdn.datatables.net/2.0.7/js/dataTables.js"></script>
 <script src="https://cdn.datatables.net/2.0.7/js/dataTables.bootstrap5.js"></script>
 
@@ -379,31 +343,33 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
         const select = $(selectElement);
         const messageId = select.data('message-id');
         const newStatus = select.val();
-        const originalStatusValue = select.find('option').filter(function() { return this.defaultSelected; }).val() || select.find('option:selected').text(); // Better fallback for original status
+        // Find the original selected value (the one loaded with the page)
+        const originalStatusValue = select.find('option').filter(function() { return this.defaultSelected; }).val();
 
         const spinner = select.siblings('.status-spinner');
 
-        if (!newStatus || newStatus === originalStatusValue) { return; }
+        // Do nothing if status hasn't actually changed from original
+        if (newStatus === originalStatusValue) { return; }
 
         select.prop('disabled', true);
         spinner.show();
-        $('#messageArea .status-update-alert').remove();
+        $('.status-update-alert').remove(); // Clear previous AJAX messages
 
         const formData = new FormData();
         formData.append('action', 'update_message_status');
         formData.append('MessageID', messageId);
         formData.append('new_status', newStatus);
 
-        fetch('adminMessages.php', { // Ensure this PHP file handles the POST action
+        fetch('adminMessages.php', { 
             method: 'POST',
             body: formData,
-            headers: { 'X-Requested-With': 'XMLHttpRequest' } // Identifies AJAX
+            headers: { 'X-Requested-With': 'XMLHttpRequest' } 
         })
         .then(response => {
-             if (response.status === 401 || response.status === 403) { // Unauthorized or Forbidden
+             if (response.status === 401 || response.status === 403) { 
                  return response.json().then(data => { throw new Error(data.message || `Server error ${response.status}`); });
              }
-             if (!response.ok) { // Other HTTP errors
+             if (!response.ok) { 
                 return response.text().then(text => { throw new Error(text || `Server error ${response.status}`) });
             }
             const contentType = response.headers.get("content-type");
@@ -412,10 +378,12 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
         })
         .then(data => {
             if (data.success) {
-                 // Using page reload to reflect changes, especially if item moves between tables
-                 // A more sophisticated JS update could be done but reload is simpler here.
-                 window.location.reload();
-                 // If not reloading, you'd need to update UI and potentially move rows between DataTables
+                 // On success, it's often best to reload to ensure data consistency,
+                 // especially if items might move between "Active" and "Closed" tables.
+                 // Alternatively, you could update the UI more dynamically.
+                 // For simplicity and robustness here, we'll assume a reload is acceptable.
+                 // The PHP flash message will be displayed on reload.
+                 window.location.reload(); 
             } else {
                 throw new Error(data.message || 'Update failed on server.');
             }
@@ -424,17 +392,17 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
             console.error('Message Status Update Error:', error);
             let friendlyMessage = `Update failed for Message #${messageId}: ${error.message}`;
             if (error.message.includes("non-JSON response")) {
-                friendlyMessage = `Update failed for Message #${messageId}: Unexpected response from server. Check server logs.`;
+                friendlyMessage = `Update failed for Message #${messageId}: Unexpected response from server. Check server logs for details.`;
             }
-            $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert'>${friendlyMessage}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`);
+            // Prepend error to a consistent message area
+             $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert' role='alert'>${friendlyMessage}<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>`);
             select.val(originalStatusValue); // Revert dropdown on error
-            select.prop('disabled', false); // Re-enable dropdown
         })
         .finally(() => {
             spinner.hide();
-            // Auto-hide success/error messages from AJAX
+            select.prop('disabled', false); 
             setTimeout(() => {
-                $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); });
+                $('.status-update-alert').fadeOut('slow', function(){ $(this).remove(); });
             }, 7000);
         });
     }
@@ -443,13 +411,14 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
     if (messageModal) {
         messageModal.addEventListener('show.bs.modal', function (event) {
             const button = event.relatedTarget;
+            if (!button) { console.error("Modal trigger button is null!"); return; }
+
             try {
                 const messageDetailsString = button.getAttribute('data-message-details');
                 if (!messageDetailsString) {
                     console.error('data-message-details attribute is missing or empty.');
-                    // Populate modal with error message or default values
                     messageModal.querySelector('.modal-title').textContent = 'Error';
-                    messageModal.querySelector('#modalMessageBody').textContent = 'Could not load message details.';
+                    messageModal.querySelector('#modalMessageBody').textContent = 'Could not load message details (attribute missing).';
                     return;
                 }
                 const messageDetails = JSON.parse(messageDetailsString);
@@ -463,59 +432,60 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
                 const modalCurrentStatus = messageModal.querySelector('#modalCurrentStatus');
                 const modalReplyLink = messageModal.querySelector('#modalReplyLink');
 
-                let fromText = 'Guest (' + (messageDetails.SenderName || 'N/A') + ')';
-                if(messageDetails.UserID) { // If UserID exists, it's a registered user
+                let fromText;
+                if(messageDetails.UserID) { // Registered user
                     fromText = (messageDetails.CustomerFullName && messageDetails.CustomerFullName.trim() !== '') ?
-                                htmlspecialchars(messageDetails.CustomerFullName.trim()) :
-                                (messageDetails.CustomerUsername ? htmlspecialchars('@' + messageDetails.CustomerUsername) : 'Registered User');
+                                messageDetails.CustomerFullName.trim() :
+                                (messageDetails.CustomerUsername ? '@' + messageDetails.CustomerUsername : 'Registered User');
                     fromText += ` (ID: ${messageDetails.UserID})`;
+                } else { // Non-registered user submission (public contact form)
+                    fromText = messageDetails.SenderName || 'Name Not Provided';
                 }
 
-                modalTitle.textContent = 'Message Details (ID: ' + (messageDetails.MessageID || 'N/A') + ')';
-                modalFromName.textContent = fromText;
-                modalFromEmailLink.textContent = messageDetails.SenderEmail || 'N/A';
-                modalFromEmailLink.href = messageDetails.SenderEmail ? 'mailto:' + messageDetails.SenderEmail : '#';
-                modalDate.textContent = messageDetails.SubmittedAt ? new Date(messageDetails.SubmittedAt.replace(' ', 'T')).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'N/A';
-                modalSubject.textContent = messageDetails.Subject || 'N/A';
-                modalMessageBody.textContent = messageDetails.Message || 'No message body.';
-                modalCurrentStatus.textContent = messageDetails.Status || 'N/A';
+                if(modalTitle) modalTitle.innerHTML = '<i class="bi bi-envelope-open-fill"></i> Message Details (ID: ' + (messageDetails.MessageID || 'N/A') + ')';
+                if(modalFromName) modalFromName.textContent = fromText;
+                
+                if(modalFromEmailLink) {
+                    modalFromEmailLink.textContent = messageDetails.SenderEmail || 'N/A';
+                    modalFromEmailLink.href = messageDetails.SenderEmail ? 'mailto:' + messageDetails.SenderEmail : '#';
+                }
+                
+                if(modalDate) modalDate.textContent = messageDetails.SubmittedAt ? new Date(messageDetails.SubmittedAt.replace(' ', 'T')).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'N/A';
+                if(modalSubject) modalSubject.textContent = messageDetails.Subject || '(No Subject)';
+                if(modalMessageBody) modalMessageBody.textContent = messageDetails.Message || 'No message body.'; // textContent is safer
+                if(modalCurrentStatus) modalCurrentStatus.textContent = messageDetails.Status || 'N/A';
 
-                if (modalReplyLink && messageDetails.SenderEmail && messageDetails.Subject) {
-                     modalReplyLink.href = 'mailto:' + messageDetails.SenderEmail + '?subject=Re: ' + encodeURIComponent(messageDetails.Subject);
-                     modalReplyLink.style.display = '';
-                } else if (modalReplyLink) {
-                    modalReplyLink.style.display = 'none';
+                if (modalReplyLink) { 
+                    if (messageDetails.SenderEmail) { // Subject not strictly needed for reply link
+                         modalReplyLink.href = 'mailto:' + messageDetails.SenderEmail + '?subject=Re: ' + encodeURIComponent(messageDetails.Subject || 'Inquiry');
+                         modalReplyLink.style.display = 'inline-block'; 
+                    } else {
+                        modalReplyLink.style.display = 'none'; 
+                    }
                 }
             } catch (e) {
                 console.error("Error populating modal:", e);
-                messageModal.querySelector('.modal-title').textContent = 'Error Loading Details';
-                messageModal.querySelector('#modalMessageBody').textContent = 'There was an issue displaying the message details.';
+                if(messageModal.querySelector('.modal-title')) messageModal.querySelector('.modal-title').textContent = 'Error Loading Details';
+                if(messageModal.querySelector('#modalMessageBody')) messageModal.querySelector('#modalMessageBody').textContent = 'There was an issue displaying the message details. Check browser console for errors.';
             }
         });
     }
 
     $(document).ready(function() {
+        // Auto-dismiss flash messages from PHP session (not related to AJAX status updates)
         setTimeout(function() {
             $('#messageArea .alert:not(.status-update-alert)').fadeOut('slow', function() { $(this).remove(); });
         }, 5000);
 
         const commonDataTableOptions = {
             "pageLength": 10,
+            "lengthMenu": [[10, 25, 50, -1], [10, 25, 50, "All"]],
             "columnDefs": [
-                 { "orderable": false, "targets": [5, 6, 7] }, // Message Snippet, Status (select), Action
-                 { "type": "num", "targets": 0 }, // ID
-                 { "type": "date", "targets": 1 } // Date
+                 { "orderable": false, "targets": [5, 6, 7] }, 
+                 { "type": "num", "targets": 0 }, 
+                 { "type": "date", "targets": 1 } 
              ],
-            "language": {
-                 "search": "_INPUT_",
-                 searchPlaceholder: "Filter messages...",
-                 "emptyTable": "No messages found in this category.",
-                 "lengthMenu": "Show _MENU_ messages",
-                 "info": "Showing _START_ to _END_ of _TOTAL_ messages",
-                 "infoEmpty": "Showing 0 messages",
-                 "infoFiltered": "(filtered from _MAX_ total messages)",
-                 "paginate": { "first": "&laquo;", "last": "&raquo;", "next": "&rsaquo;", "previous": "&lsaquo;" }
-            }
+            "language": { /* ... language options ... */ }
         };
 
         if ($.fn.dataTable && document.getElementById('messagesTableActive')) {
@@ -533,9 +503,6 @@ require 'adminNav.php'; // Assumes this includes HTML head, body start, header, 
 </script>
 
 <?php
-// Assumed to be in adminFooter.php
-// </body>
-// </html>
 if ($pdo) {
     $pdo = null;
 }
