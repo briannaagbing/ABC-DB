@@ -242,9 +242,7 @@ require 'adminNav.php';
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
-                            <?php else: ?>
-                                <tr><td colspan="8" class="text-center">No active messages found.</td></tr>
-                            <?php endif; ?>
+                             <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
@@ -297,8 +295,6 @@ require 'adminNav.php';
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
-                             <?php else: ?>
-                                <tr><td colspan="8" class="text-center">No closed messages found.</td></tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
