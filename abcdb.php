@@ -4,59 +4,45 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// 1. Check User Authentication (Must be logged in to see this page)
+// 1. Check User Authentication (Must be logged in to view this page)
+// ... (Your existing authentication and access control logic remains here) ...
 if (!isset($_SESSION['user_id'])) {
-    // Store a message for the login page if desired
     $_SESSION['redirect_message'] = "Please log in to view this page.";
     $_SESSION['redirect_message_type'] = 'warning';
     header("Location: signIn.php");
     exit();
 }
-
-// --- BEGIN USER TYPE ACCESS CONTROL ---
-$requiredUserTypeId = 2; // Only UserTypeID 2 can access this page
-$adminUserTypeId = 1;    // Assuming admin UserTypeID is 1 (for specific redirection logic)
-
-// 2. Check if user_type_id is set in session (it should be if login process is correct)
+$requiredUserTypeId = 2; 
+$adminUserTypeId = 1;  
 if (!isset($_SESSION['user_type_id'])) {
-    error_log("CRITICAL: UserTypeID not set in session for UserID: " . $_SESSION['user_id'] . " on abcdb.php (About Us). Forcing logout.");
-    session_unset(); // Clear all session variables
-    session_destroy(); // Destroy the session
-    // Restart session to store flash message for login page
+    error_log("CRITICAL: UserTypeID not set in session for UserID: " . $_SESSION['user_id'] . " on abcdb.php. Forcing logout.");
+    session_unset(); session_destroy();
     if (session_status() === PHP_SESSION_NONE) session_start();
-    $_SESSION['redirect_message'] = "Your session is invalid or has expired. Please log in again.";
+    $_SESSION['redirect_message'] = "Your session is invalid. Please log in again.";
     $_SESSION['redirect_message_type'] = 'danger';
     header("Location: signIn.php?error=SessionInvalidAboutPage");
     exit();
 }
-
-// 3. Check if the logged-in user has the correct UserTypeID
 if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
-    // User is logged in, but does not have the required UserTypeID for this specific "About Us" page.
-    // This is an unusual restriction for an "About Us" page, but implemented as requested.
     if ((int)$_SESSION['user_type_id'] === $adminUserTypeId) {
-        // If the user is an admin, redirect them to their dashboard.
-        $_SESSION['redirect_message'] = "This version of the 'About Us' page is restricted. Redirecting to your dashboard.";
+        $_SESSION['redirect_message'] = "This page is restricted. Redirecting to dashboard.";
         $_SESSION['redirect_message_type'] = 'info';
         header("Location: adminHome.php?error=AccessToAboutPageRestrictedForAdmin");
         exit();
     } else {
-        // For any other authenticated but unauthorized user type.
-        error_log("Unauthorized access attempt to abcdb.php by UserID: " . $_SESSION['user_id'] . " with UserTypeID: " . $_SESSION['user_type_id']);
+        error_log("Unauthorized access to abcdb.php by UserID: " . $_SESSION['user_id'] . " UserTypeID: " . $_SESSION['user_type_id']);
         $_SESSION['redirect_message'] = "You are not authorized to view this page.";
         $_SESSION['redirect_message_type'] = 'danger';
-        // Redirect to a generic home page or their dashboard if they have one, otherwise sign-in.
-        // For simplicity, redirecting to signIn, but could be user's specific landing page.
         header("Location: signIn.php?error=AccessDeniedRoleAboutPage");
         exit();
     }
 }
 // --- END USER TYPE ACCESS CONTROL ---
 
-// If the script reaches this point, the user is logged in AND has UserTypeID = 2.
 
 // --- Page Specific Configuration ---
 $pageTitle = "About Us - ABC|DB";
+$cssFiles = ['abcdb.css']; // <<< --- ADD THIS LINE to define the CSS file for this page
 
 // --- Define Page Categories and Icons for Sidenav (Needed before including userNav.php) ---
 $categories = [
@@ -71,33 +57,22 @@ $category_icons = [
 $currentPage = basename($_SERVER['PHP_SELF']); // abcdb.php
 
 // --- Define User Name for Header Greeting ---
-// User is confirmed logged in at this point.
-$userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
-// If you store First_name separately in session and prefer that:
-// $userFirstName = isset($_SESSION['first_name']) ? htmlspecialchars($_SESSION['first_name'], ENT_QUOTES, 'UTF-8') : htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
-// Note: userNav.php might also fetch First_name if $pdo is passed to it and $userId is set.
-// For this static page, we don't initialize $pdo, so userNav.php will use the $userFirstName we set here.
+// $userFirstName is now handled directly by userNav.php using $_SESSION['user_firstname']
 
-
-// --- No DB connection needed for the content of this static page ---
-$dbError = ''; // Initialize, userNav.php might check for it.
-$pdo = null;   // Ensure $pdo is null if userNav.php checks its instance.
+$dbError = ''; 
+$pdo = null;   
 
 // --- Include Navigation ---
-// userNav.php is assumed to output: <!DOCTYPE>, <head>, opening <body>, <header>, <sidenav>
-// It requires $pageTitle, $currentPage, $categories, $category_icons, $userFirstName.
-// It also uses $userId and $userTypeId internally for its own conditional logic.
+// userNav.php will use $pageTitle, $currentPage, $categories, $category_icons, and $cssFiles
 require 'userNav.php';
 
 // The main content of abcdb.php starts below.
-// The <!DOCTYPE html>, <html lang="en">, <head>, and opening <body> tags are removed
-// as they are assumed to be handled by userNav.php
 ?>
 
 <div class="main">
     <div style="text-align: center;"><h1>About ABC|DB Company</h1></div>
 
-    <?php if (!empty($dbError)): // Display DB error if somehow set (e.g. by userNav) ?>
+    <?php if (!empty($dbError)): ?>
         <div class='alert alert-danger' role='alert'><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
@@ -114,15 +89,12 @@ require 'userNav.php';
         </p>
     </section>
 
-    <section id="mission-vision" class="mission-vision-grid">
-        <div class="content-section">
-            <h2><i class="bi bi-bullseye"></i> Our Mission</h2>
+    <section id="mission-vision" class="mission-vision-grid-container"> <div class="content-section mission-block"> <h2><i class="bi bi-bullseye"></i> Our Mission</h2>
             <p>
                 To empower Filipino creators by providing a curated selection of high-quality cameras and accessories, backed by expert knowledge and exceptional customer service, making advanced imaging technology accessible to everyone.
             </p>
         </div>
-        <div class="content-section">
-            <h2><i class="bi bi-binoculars-fill"></i> Our Vision</h2>
+        <div class="content-section vision-block"> <h2><i class="bi bi-binoculars-fill"></i> Our Vision</h2>
             <p>
                 To be the most trusted and preferred online destination for camera gear and creative imaging solutions in the Philippines, fostering a vibrant community and inspiring visual storytelling across the archipelago.
             </p>
@@ -130,8 +102,7 @@ require 'userNav.php';
     </section>
 
     <section id="owners" class="content-section">
-        <h2 style="text-align:center; display: block; border-bottom: none;">
-             <i class="bi bi-people-fill"></i> Meet the Team
+        <h2 class="text-center team-heading"> <i class="bi bi-people-fill"></i> Meet the Team
         </h2>
         <div class="owners-grid">
             <div class="owner-card">
@@ -158,7 +129,7 @@ require 'userNav.php';
 </div> <?php // Closing .main div ?>
 
 <?php
-// Assuming userNav.php or a general footer include handles the closing </body> and </html> tags.
-// If not, you would add them here:
-// require 'footer.php'; // or just echo "</body></html>";
+// It's assumed userNav.php or a general footer included AFTER .main handles </body> and </html>
+// If you have a separate footer file:
+// require 'footer.php'; 
 ?>

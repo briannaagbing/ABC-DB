@@ -60,6 +60,7 @@ function time_ago($timestamp) {
     <link rel="stylesheet" href="css/userCart.css">
     <link rel="stylesheet" href="css/userOrders.css">
     <link rel="stylesheet" href="css/userOrderDetails.css">
+    <link rel="stylesheet" href="css/abcdb.css">
     <?php
         // These specific CSS includes can remain as they are page-dependent
         if ($currentPage === 'userOrders.php' || $currentPage === 'adminOrders.php') echo '<link rel="stylesheet" href="css/userOrders.css">';

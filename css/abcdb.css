@@ -1,0 +1,158 @@
+.main > div > h1 { /* Targets the first div's h1 inside .main */
+    font-size: 2.5rem;
+    color: #343a40; /* Darker text color */
+    margin-bottom: 35px; /* Increased margin */
+    padding-bottom: 15px;
+    border-bottom: 2px solid #dee2e6; /* Softer border */
+    display: inline-block; /* Ensures border is only as wide as text */
+}
+
+.content-section {
+    background-color: #ffffff;
+    padding: 30px 35px; /* Increased padding */
+    margin-bottom: 35px; /* Increased margin */
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); /* Slightly more pronounced shadow */
+}
+
+.content-section h2 {
+    font-size: 1.9rem; /* Slightly larger section headings */
+    color: #0056b3; /* Primary color for headings */
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e9ecef; /* Softer border */
+    display: flex; /* Align icon and text nicely */
+    align-items: center;
+}
+
+.content-section h2 i {
+    margin-right: 12px;
+    font-size: 1.2em; /* Relative to h2 font size */
+    color: #007bff; /* Icon color */
+}
+
+.content-section p {
+    font-size: 1rem; /* Standard paragraph size */
+    line-height: 1.75; /* Improved readability */
+    color: #495057; /* Softer paragraph text */
+    margin-bottom: 1rem;
+}
+.content-section p:last-child {
+    margin-bottom: 0;
+}
+
+
+/* Mission & Vision Grid Styling */
+.mission-vision-grid-container { /* Container for the two blocks */
+    display: grid;
+    grid-template-columns: 1fr; /* Stack on mobile by default */
+    gap: 30px;
+    /* Remove background/shadow from container if children will have it */
+    background-color: transparent; 
+    box-shadow: none;
+    padding: 0; 
+    margin-bottom: 35px;
+}
+
+.mission-vision-grid-container > .content-section { /* Style individual mission/vision blocks */
+    margin-bottom: 0; /* Remove bottom margin as gap handles it */
+}
+
+/* Set up columns for tablet and larger */
+@media (min-width: 768px) {
+    .mission-vision-grid-container {
+        grid-template-columns: 1fr 1fr; /* Two columns side-by-side */
+    }
+}
+
+
+/* Owners/Team Section Specific Styling */
+#owners {
+    /* Optional: different background for this section if desired */
+    /* background-color: #f8f9fa; */
+}
+
+.team-heading { /* Class for "Meet the Team" h2 */
+    border-bottom: none !important; /* Override .content-section h2 border */
+    margin-bottom: 30px !important;
+    font-size: 2.1rem !important; /* Make it prominent */
+    color: #343a40;
+}
+.team-heading i {
+    color: #0056b3; /* Match other heading icon colors */
+}
+
+
+.owners-grid {
+    display: grid;
+    grid-template-columns: 1fr; /* Default: 1 column for mobile */
+    gap: 30px; /* Spacing between cards */
+    margin-top: 20px;
+}
+
+.owner-card {
+    background-color: #fff; /* Cleaner card background */
+    border: 1px solid #dee2e6; /* Softer border */
+    border-radius: 8px;
+    padding: 25px;
+    text-align: center;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.owner-card:hover {
+    transform: translateY(-8px); /* More noticeable hover effect */
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+}
+
+.owner-card img {
+    width: 160px; /* Slightly larger */
+    height: 160px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-bottom: 20px;
+    border: 4px solid #007bff; /* Prominent border */
+    background-color: #e9ecef; /* Fallback background for image area */
+}
+
+.owner-card h3 {
+    font-size: 1.5rem;
+    color: #212529; /* Darker name */
+    margin-bottom: 8px;
+}
+
+.owner-card .owner-title {
+    font-size: 1rem;
+    color: #0056b3; /* Primary color for title */
+    font-weight: 600; /* Semi-bold */
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.owner-card p:not(.owner-title) {
+    font-size: 0.95rem;
+    color: #6c757d; /* Softer grey for description */
+    line-height: 1.6;
+    flex-grow: 1; /* Helps if cards have different text lengths and you want buttons at bottom */
+}
+
+/* Responsive grid for owner cards */
+@media (min-width: 576px) { /* Small devices (landscape phones, etc.) */
+    .owners-grid {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); /* More flexible */
+    }
+}
+
+@media (min-width: 992px) { /* Large devices (desktops) */
+    /* This will naturally flow to 3 if there's space, or 2 if not much.
+       If you strictly want 3 columns:
+       grid-template-columns: repeat(3, 1fr); */
+}
+
+/* Utility for Bootstrap icons if needed, though Bootstrap usually handles this */
+.bi {
+    vertical-align: -0.125em; 
+}
