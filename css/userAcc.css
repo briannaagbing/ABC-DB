@@ -1,0 +1,78 @@
+    /* Base Layout Styles & Specific Account Page Styles from previous response */
+    html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
+    html { box-sizing: border-box; }
+    *, *:before, *:after { box-sizing: inherit; }
+    body { display: flex; flex-direction: column; min-height: 100vh; padding-top: 60px; /* For fixed header */ }
+    /* Header, Sidenav, Main, Footer styles from your provided CSS block */
+    header { background-color: #2e2e2e; color: white; padding: 10px 20px; position: fixed; top: 0; left: 0; width: 100%; z-index: 1020; display: flex; justify-content: space-between; align-items: center; box-sizing: border-box; height: 60px; }
+    .header-left { min-width: 150px; }
+    .header-right { display: flex; align-items: center; gap: 15px; }
+    .nav-button { background-color: transparent; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; transition: background-color 0.2s ease; }
+    .nav-button i { font-size: 1.2em; }
+    .nav-button:hover, .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
+
+    .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; overflow-y: hidden; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; transition: width 0.3s ease; }
+    .sidenav:hover { overflow-y: auto; }
+    .sidenav .logo-container { padding: 15px; text-align: center; border-bottom: 1px solid #444; margin-bottom: 10px; flex-shrink: 0; }
+    .sidenav .logo { max-width: 70%; height: auto; }
+    .sidenav-links { flex-grow: 1; overflow-y: auto; }
+    .sidenav a { padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; display: flex; align-items: flex-start; gap: 10px; transition: background-color 0.2s ease, color 0.2s ease, border-left-color 0.2s ease; white-space: normal; word-wrap: break-word; border-left: 3px solid transparent; }
+    .sidenav a span{ display: inline-block; line-height: 1.3; }
+    .sidenav a i { width: 1.2em; text-align: center; flex-shrink: 0; font-size: 1.1em; margin-top: 0.15em; }
+    .sidenav a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555; }
+    .sidenav a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #4a90e2; }
+    .sidenav .ask-us-section, .sidenav .about-section, .sidenav .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
+    .sidenav .ask-us-section a, .sidenav .about-section a { color: #adb5bd; border-left-color: transparent !important;}
+    .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d !important; }
+    .sidenav .ask-us-section a.active, .sidenav .about-section a.active { color: #fff; background-color: rgba(0, 0, 0, 0.3); border-left-color: #4a90e2 !important; font-weight: bold; }
+    .sidenav .logout-section a { color: #ffc107; border-left-color: transparent !important; }
+    .sidenav .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107 !important; }
+
+    footer { padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; z-index: 1000; position: relative; margin-top: auto; font-size: 14px; margin-left: 190px; width: calc(100% - 190px); box-sizing: border-box; transition: margin-left 0.3s ease, width 0.3s ease; }
+    .main { margin-left: 190px; padding: 20px 30px; box-sizing: border-box; flex: 1; width: calc(100% - 190px); transition: margin-left 0.3s ease, width 0.3s ease; }
+    .main h2 { text-align: center; margin-bottom: 30px; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; display: inline-block; font-size: 1.8em; margin-top: 0; }
+
+    .account-card { max-width: 900px; margin: 1rem auto; background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .profile-pic-display { width: 120px; height: 120px; object-fit: cover; border-radius: 50%; display: block; margin: 0 auto 1.5rem auto; border: 3px solid #eee; }
+    .profile-pic-placeholder { width: 120px; height: 120px; background-color: #e9ecef; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem auto; border: 3px solid #eee; }
+    .profile-pic-placeholder i { font-size: 3rem; color: #adb5bd;}
+    #password-section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #eee; } /* Keep display: none in JS toggle */
+    .form-section-title { margin-top: 1.5rem; margin-bottom: 1rem; font-weight: bold; color: #444; border-bottom: 1px solid #eee; padding-bottom: 0.5rem; }
+    .form-text { font-size: 0.875em; }
+    .alert { margin-bottom: 20px; }
+    .btn-save-changes { background-color: #0d6efd; border-color: #0d6efd; color: white; padding: 0.5rem 1rem; font-size: 1rem; }
+    .btn-save-changes:hover { background-color: #0b5ed7; border-color: #0a58ca; }
+    .btn-logout { padding: 0.375rem 0.75rem; font-size: 1rem; }
+    .address-list-group { margin-top: 2rem; }
+    .address-item { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; padding: 1rem; border: 1px solid #dee2e6; border-radius: .375rem; background-color: #fff; }
+    .address-details p { margin-bottom: 0.25rem; font-size: 0.95em; }
+    .address-details strong { font-size: 0.9em; color: #6c757d; }
+    .address-actions .btn-sm { margin-left: 5px; }
+    .card#address-form-card { margin-top: 2rem; } /* This ID is not on the card, but keeping style if you add it */
+
+    @media (max-width: 992px) {
+    .sidenav { width: 60px; } .sidenav .logo-container { display: none; } .sidenav a span { display: none; }
+    .sidenav .logout-section span, .sidenav .ask-us-section span, .sidenav .about-section span { display: none; }
+    .sidenav a { padding: 10px 0; justify-content: center; gap: 0; border-left-width: 0; border-right: 3px solid transparent; transition: background-color 0.2s ease, color 0.2s ease, border-right-color 0.2s ease; }
+    .sidenav a:hover { border-left-color: transparent; border-right-color: #555; }
+    .sidenav a.active { border-left-color: transparent; border-right-color: #4a90e2; }
+    .sidenav .ask-us-section a, .sidenav .about-section a { border-right-color: transparent !important;}
+    .sidenav .ask-us-section a:hover, .sidenav .about-section a:hover { border-right-color: #6c757d !important; }
+    .sidenav .ask-us-section a.active, .sidenav .about-section a.active { border-right-color: #4a90e2 !important; }
+    .sidenav .logout-section a { border-right-color: transparent !important; }
+    .sidenav .logout-section a:hover { border-right-color: #ffc107 !important; }
+    .sidenav a i { margin-right: 0; font-size: 1.5em; }
+    .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; }
+    footer { margin-left: 60px; width: calc(100% - 60px); }
+    }
+    @media (max-width: 768px) {
+    body { padding-top: 0; } header { position: static; height: auto; flex-direction: column; align-items: stretch; }
+    .header-right { margin-top: 10px; width: 100%; justify-content: space-between;}
+    .sidenav { display: none; }
+    .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; }
+    .main h2 { font-size: 1.6em; } .account-card { max-width: 100%; padding: 15px; }
+    footer { margin-left: 0; width: 100%; }
+    .address-item { flex-direction: column; align-items: stretch; }
+    .address-actions { margin-top: 0.5rem; text-align: right; }
+    }
+    @media (max-width: 480px) { .main h2 { font-size: 1.4em; } }

@@ -53,7 +53,6 @@ function time_ago($timestamp) {
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <link rel="stylesheet" href="css/base_design.css">
     <link rel="stylesheet" href="css/pages.css">
     <link rel="stylesheet" href="css/checkout.css">
     <link rel="stylesheet" href="css/contact.css">
@@ -61,6 +60,8 @@ function time_ago($timestamp) {
     <link rel="stylesheet" href="css/userOrders.css">
     <link rel="stylesheet" href="css/userOrderDetails.css">
     <link rel="stylesheet" href="css/abcdb.css">
+    <link rel="stylesheet" href="css/userNav.css">
+    <link rel="stylesheet" href="css/userAcc.css">
     <?php
         // These specific CSS includes can remain as they are page-dependent
         if ($currentPage === 'userOrders.php' || $currentPage === 'adminOrders.php') echo '<link rel="stylesheet" href="css/userOrders.css">';
@@ -69,76 +70,7 @@ function time_ago($timestamp) {
         if ($currentPage === 'checkout.php') echo '<link rel="stylesheet" href="css/checkout.css">';
         if ($currentPage === 'userOrderDetails.php') echo '<link rel="stylesheet" href="css/userOrderDetails.css">';
     ?>
-    <style>
-        /* --- Base Header/Nav Styles from your example --- */
-        body { padding-top: 60px; background-color: #f8f9fa; }
-        header { position: fixed; top: 0; left: 0; width: 100%; z-index: 1030; background-color: #2e2e2e; color: white; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; height: 60px; box-sizing: border-box;}
-        .header-left, .header-right { display: flex; align-items: center; gap: 0.8rem; }
-        .header-left { flex-grow: 1; }
-        .header-right { gap: 1rem; }
-
-        .header-logo-link { line-height: 0; margin-left: 15px; margin-right: 15px; }
-        #headerLogo { height: 35px; width: auto; vertical-align: middle; max-height: 75%; }
-        .greeting { color: #e0e0e0; font-size: 0.9em; }
-
-        .header-right .nav-button { position: relative; padding: 4px 6px; color: white; text-decoration: none; transition: background-color 0.2s ease; border-radius: 5px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; background: none; border: none; cursor: pointer; }
-        .header-right .nav-button:hover, .header-right .nav-button.active { background-color: rgba(255, 255, 255, 0.1); }
-        .header-right .nav-button i { font-size: 1.3em; line-height: 1; }
-        .header-right .nav-button .nav-text { font-size: 0.7em; line-height: 1.1; display: block; }
-        .header-right #searchForm { margin: 0; }
-        .header-right #searchInput { padding: 5px 8px; border-radius: 4px; border: 1px solid #ccc; min-width: 150px; background-color: #fff; color: #333; }
-
-        /* --- Sidenav Base --- */
-        .sidenav { position: fixed; top: 60px; left: 0; height: calc(100vh - 60px); width: 190px; background-color: #2e2e2e; display: flex; flex-direction: column; z-index: 1000; border-right: 1px solid #444; box-sizing: border-box; transition: width 0.3s ease-in-out; overflow-y: hidden; }
-        .sidenav:not(.sidenav-collapsed):hover,
-        body.sidenav-collapsed .sidenav:hover { overflow-y: auto; }
-
-        .sidenav-toggle-container { padding: 10px 0; text-align: center; border-bottom: 1px solid #444; flex-shrink: 0; }
-        #sidenavToggleBtn { background: none; border: none; color: #e0e0e0; font-size: 1.5em; line-height: 1; padding: 5px; cursor: pointer; transition: color 0.2s ease, background-color 0.2s ease; border-radius: 4px; display: inline-block; }
-        #sidenavToggleBtn:hover { color: #fff; background-color: rgba(255, 255, 255, 0.1); }
-
-        .sidenav-links { flex-grow: 1; overflow-y: hidden; overflow-x: hidden; padding-top: 10px; }
-        .sidenav-links a { display: flex; align-items: flex-start; padding: 12px 20px; text-decoration: none; font-size: 16px; color: #e0e0e0; transition: background-color 0.2s ease, color 0.2s ease; border-left: 3px solid transparent;}
-        .sidenav-links a:hover { background-color: rgba(255, 255, 255, 0.1); color: #fff; border-left-color: #555;}
-        .sidenav-links a.active { background-color: rgba(0, 0, 0, 0.3); color: #fff; font-weight: bold; border-left-color: #0d6efd; }
-        .sidenav-links a i { width: 1.2em; text-align: center; margin-top: 0.15em; flex-shrink: 0; margin-right: 10px; }
-        .sidenav-links a span { line-height: 1.3; }
-
-        .ask-us-section, .about-section, .logout-section { padding-top: 10px; margin-top: 10px; border-top: 1px solid #444; flex-shrink: 0; }
-        .ask-us-section a, .about-section a { color: #adb5bd; border-left-color: transparent !important;}
-        .ask-us-section a:hover, .about-section a:hover { color: #fff; background-color: rgba(255, 255, 255, 0.05); border-left-color: #6c757d !important; }
-        .logout-section a { color: #ffc107; border-left-color: transparent !important; }
-        .logout-section a:hover { color: #fff; background-color: rgba(255, 193, 7, 0.2); border-left-color: #ffc107 !important; }
-
-
-        .main { margin-left: 190px; padding: 20px; width: calc(100% - 190px); flex-grow: 1; transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out; }
-        footer { margin-left: 190px; padding: 15px 0; background-color: #2e2e2e; color: white; text-align: center; font-size: 0.9em; transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out; }
-
-        body.sidenav-collapsed .sidenav { width: 60px; }
-        body.sidenav-collapsed .sidenav .sidenav-toggle-container { border-bottom-width: 0; }
-        body.sidenav-collapsed .sidenav span { display: none; }
-        body.sidenav-collapsed .sidenav a { justify-content: center; padding: 10px 0; border-left-width: 0; border-right: 3px solid transparent; }
-        body.sidenav-collapsed .sidenav a:hover { border-left-color: transparent; border-right-color: #555; }
-        body.sidenav-collapsed .sidenav a.active { border-left-color: transparent; border-right-color: #0d6efd;}
-        body.sidenav-collapsed .sidenav a i { margin-right: 0; font-size: 1.6em; }
-        body.sidenav-collapsed .sidenav .ask-us-section a i,
-        body.sidenav-collapsed .sidenav .about-section a i,
-        body.sidenav-collapsed .sidenav .logout-section a i { font-size: 1.6em; margin: 0 auto; }
-
-        body.sidenav-collapsed .main { margin-left: 60px; width: calc(100% - 60px); }
-        body.sidenav-collapsed footer { margin-left: 60px; width: calc(100% - 60px); }
-
-        @media (max-width: 768px) {
-             body { padding-top: 0; } header {position: static; flex-direction: column; height: auto; padding-bottom: 10px;}
-             .header-left { width: 100%; justify-content: space-between; margin-bottom: 10px;}
-             .header-right { width: 100%; flex-wrap: wrap; justify-content: space-around;}
-             .header-right #searchForm { width: 100%; margin-bottom: 10px; text-align: center; }
-             .header-right #searchInput { min-width: unset; width: 80%; }
-             .main { margin-left: 0; width: 100%; } footer { margin-left: 0; width: 100%; }
-             .sidenav { display: none; } /* Sidenav is hidden on small screens */
-             body.sidenav-collapsed .main, body.sidenav-collapsed footer { margin-left: 0; width: 100%; }
-         }
-    </style>
+   
 </head>
 <body class="<?= (isset($_COOKIE['sidenavCollapsed']) && $_COOKIE['sidenavCollapsed'] === 'true' &&
                 ((isset($_SESSION['restoreSidenavState']) && $_SESSION['restoreSidenavState']) || !isset($_SESSION['restoreSidenavState']))
@@ -227,49 +159,6 @@ function time_ago($timestamp) {
     <?php endif; ?>
 </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const toggleBtn = document.getElementById('sidenavToggleBtn');
-        const body = document.body;
-        const SIDENAV_COLLAPSED_KEY = 'sidenavCollapsed';
-
-        function applySidenavState() {
-            try {
-                const isCollapsed = localStorage.getItem(SIDENAV_COLLAPSED_KEY) === 'true';
-                if (window.innerWidth <= 768) { // Adjusted breakpoint to match CSS for hiding sidenav
-                    body.classList.remove('sidenav-collapsed'); // Ensure not collapsed if sidenav itself is hidden
-                } else if (isCollapsed) {
-                    body.classList.add('sidenav-collapsed');
-                } else {
-                    body.classList.remove('sidenav-collapsed');
-                }
-            } catch (e) {
-                console.warn("Could not access localStorage for sidenav state.", e);
-            }
-        }
-
-        if (toggleBtn) {
-            toggleBtn.addEventListener('click', () => {
-                body.classList.toggle('sidenav-collapsed');
-                if (window.innerWidth > 768) { // Only save state if sidenav is potentially visible
-                    try {
-                        localStorage.setItem(SIDENAV_COLLAPSED_KEY, body.classList.contains('sidenav-collapsed'));
-                    } catch (e) {
-                        console.warn("Could not save sidenav state to localStorage", e);
-                    }
-                } else {
-                     try { localStorage.removeItem(SIDENAV_COLLAPSED_KEY); } catch(e){}
-                }
-            });
-        }
-
-        applySidenavState();
-        window.addEventListener('resize', applySidenavState);
-        
-        // Search form can submit normally, client-side validation is optional
-        // const searchForm = document.getElementById('searchForm');
-        // if (searchForm) { /* ... */ }
-    });
-</script>
+<script src="js/userNav.js"></script>
 </body>
 </html>

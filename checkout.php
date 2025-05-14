@@ -334,7 +334,18 @@ require 'userNav.php';
     </div>
     <footer><p>&copy; <?php echo date("Y"); ?> ABC|DB. All rights reserved.</p></footer>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script> /* Your JS */ (function () { 'use strict'; const cf=document.getElementById('checkoutForm'),avm=document.getElementById('address-validation-message');if(cf){cf.addEventListener('submit',function(ev){let sao=false;const csr=document.querySelector('input[name="selected_address_id"]:checked');if(csr)sao=true;const hso=document.querySelectorAll('input[name="selected_address_id"]').length>0;if(!sao&&hso){if(avm)avm.style.display='block';ev.preventDefault();ev.stopPropagation();}else if(avm){avm.style.display='none';}if(!cf.checkValidity()){ev.preventDefault();ev.stopPropagation();}cf.classList.add('was-validated');},false);}})();</script>
+    <script> 
+        (function () { 'use strict'; 
+        const cf=document.getElementById('checkoutForm'),
+        avm=document.getElementById('address-validation-message');
+        if(cf){cf.addEventListener('submit',function(ev){let sao=false;const csr=document.querySelector
+        ('input[name="selected_address_id"]:checked');if(csr)sao=true;const hso=document.querySelectorAll
+        ('input[name="selected_address_id"]').length>0;if(!sao&&hso)
+        {if(avm)avm.style.display='block';ev.preventDefault();ev.stopPropagation();}
+        else if(avm){avm.style.display='none';}
+        if(!cf.checkValidity()){ev.preventDefault();ev.stopPropagation();}cf.classList.add('was-validated');},
+        false);}})();
+    </script>
 </body>
 </html>
 <?php if ($pdo) { $pdo = null; } ?>
