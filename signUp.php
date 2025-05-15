@@ -227,6 +227,7 @@ try {
     error_log("Sign Up DB Connection Error: " . $e->getMessage() . " (Code: " . $e->getCode() . ")");
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -236,7 +237,9 @@ try {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="icon" type="image/png" href="pics/whitelogo.png">
-    <link rel="stylesheet" href="css/signUp.css"> </head>
+    <link rel="stylesheet" href="css/signUp.css"> 
+</head>
+
 <body class="bg-body-tertiary">
 
     <div class="container">
