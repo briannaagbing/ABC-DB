@@ -106,22 +106,19 @@ require 'userNav.php';
         </h2>
         <div class="owners-grid">
             <div class="owner-card">
-                <img src="pics/profile/brianna.jpg" alt="Brianna Paula Agbing" onerror="this.src='https://placehold.co/200x200/E2E8F0/4A5568?text=BPA'; this.alt='Placeholder Image';">
+                <img src="pics/briannaID.jpg.JPG" alt="Brianna Paula Agbing" onerror="this.src='https://placehold.co/200x200/E2E8F0/4A5568?text=BPA'; this.alt='Placeholder Image';">
                 <h3>Brianna Paula Agbing</h3>
                 <p class="owner-title">Founder, Developer</p>
-                <p>AAAAAAA.</p>
             </div>
             <div class="owner-card">
-                 <img src="pics/profile/jewelynn.jpg" alt="Jewelynn Baldesancho" onerror="this.src='https://placehold.co/200x200/BEE3F8/2A4365?text=JB'; this.alt='Placeholder Image';">
+                 <img src="pics/jewelynn.png" alt="Jewelynn Baldesancho" onerror="this.src='https://placehold.co/200x200/BEE3F8/2A4365?text=JB'; this.alt='Placeholder Image';">
                 <h3>Jewelynn Baldesancho</h3>
                 <p class="owner-title">Founder, Developer</p>
-                <p>AAAAAAA.</p>
             </div>
             <div class="owner-card">
-                 <img src="pics/profile/adrienne.jpg" alt="Adrienne Rei Cabristante" onerror="this.src='https://placehold.co/200x200/C6F6D5/2F855A?text=ARC'; this.alt='Placeholder Image';">
+                 <img src="pics/adrienne.jpg" alt="Adrienne Rei Cabristante" onerror="this.src='https://placehold.co/200x200/C6F6D5/2F855A?text=ARC'; this.alt='Placeholder Image';">
                 <h3>Adrienne Rei Cabristante</h3>
                 <p class="owner-title">Founder, Developer</p>
-                <p>AAAAAAAA.</p>
             </div>
         </div>
     </section>
