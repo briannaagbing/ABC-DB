@@ -1,5 +1,5 @@
 <?php
-// adminOrderDetails.php
+// adminOrderDetails.php - View Order Details (Auto-updates PaymentStatus to 'Paid' if Delivered)
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
 // error_reporting(E_ALL);
 // ini_set('display_errors', 1);
@@ -26,54 +26,34 @@ if (!$isAdmin) {
         echo json_encode(['success' => false, 'message' => $ajaxMessage]);
         exit;
     } else {
-        // Standard browser request - set flash message and redirect
-        if (isset($_SESSION['user_id'])) { // User is logged in but not an admin
+        if (isset($_SESSION['user_id'])) {
             $_SESSION['redirect_message'] = "Access denied. You do not have permission to access this administrative page.";
             $_SESSION['redirect_message_type'] = 'danger';
-        } else { // User is not logged in at all
+        } else {
             $_SESSION['redirect_message'] = "Please log in as an administrator to access this page.";
             $_SESSION['redirect_message_type'] = 'warning';
         }
-        header("Location: signIn.php"); // Redirect to sign-in
+        header("Location: signIn.php");
         exit();
     }
 }
 // --- If execution continues, user IS an authenticated Admin ---
 // =============================================
 
-
-// --- Helper Function for JSON responses ---
-function send_json_response($success, $message, $httpCode = 200, $data = []) {
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        http_response_code($httpCode);
-        header('Content-Type: application/json');
-    } elseif (PHP_SAPI !== 'cli' && headers_sent()) {
-        error_log("send_json_response: Headers already sent, cannot set HTTP code {$httpCode} or Content-Type for message: {$message}");
-    }
-    $response = ['success' => (bool)$success, 'message' => $message];
-    if (!empty($data)) { $response = array_merge($response, $data); }
-    echo json_encode($response);
-    exit();
-}
-
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$db_username = "root"; // Renamed. Use your actual DB username
-$db_password = "";     // Renamed. Use your actual DB password
+$db_username = "root"; // Use your actual DB username
+$db_password = "";     // Use your actual DB password
 $database = "ABC_DB";
 $pdo = null;
 $dbError = '';
 $pageTitle = "Order Details";
 
-$orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
-$stockDecreaseStatus = 'Shipped'; // Status upon which stock is decreased
-
 $orderDetails = null;
 $orderItems = [];
 $order_id_from_url = filter_input(INPUT_GET, 'order_id', FILTER_VALIDATE_INT);
 
-$currentPage = "adminOrders.php"; // For highlighting parent link in adminNav
-// $admin_username for adminNav.php usually comes from $_SESSION['username'] inside adminNav.php
+$currentPage = "adminOrders.php";
 
 // --- Connect to Database ---
 try {
@@ -86,85 +66,7 @@ try {
 } catch (PDOException $e) {
     $dbError = "Database Connection failed: " . $e->getMessage();
     error_log("Admin Order Details Page DB Connection Error: " . $e->getMessage());
-    if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-         send_json_response(false, 'Database connection error.', 500);
-    }
     $pdo = null;
-}
-
-// ======================================================
-// --- PROCESS AJAX SINGLE ORDER STATUS UPDATE ---
-// ======================================================
-if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_single_order_status') {
-    // Admin auth already checked for page access, double-check for AJAX action
-    if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_type_id']) || (int)$_SESSION['user_type_id'] !== $adminTypeId) {
-         send_json_response(false, 'Admin privileges required for this action.', 403);
-    }
-
-    $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT);
-    $newStatus = $_POST['new_status'] ?? null;
-
-    if (!$orderId) { send_json_response(false, 'Invalid Order ID in request data.', 400); }
-    if (empty($newStatus) || !in_array($newStatus, $orderStatuses)) { send_json_response(false, 'Invalid Order Status selected.', 400); }
-
-    try {
-        $stmtGetCurrentStatus = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = ?");
-        $stmtGetCurrentStatus->execute([$orderId]);
-        $currentOrder = $stmtGetCurrentStatus->fetch();
-
-        if (!$currentOrder) { send_json_response(false, "Order #{$orderId} not found for status update.", 404); }
-        $currentStatus = $currentOrder['OrderStatus'];
-
-        $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled');
-
-        $pdo->beginTransaction();
-
-        if ($shouldDecreaseStock) {
-            $stmtItems = $pdo->prepare("SELECT ProductID, Quantity FROM OrderItems WHERE OrderID = ?");
-            $stmtItems->execute([$orderId]);
-            $orderItemsForStock = $stmtItems->fetchAll();
-
-            $stmtUpdateStock = $pdo->prepare("UPDATE ProductTable SET StockQuantity = GREATEST(0, StockQuantity - :quantity) WHERE Product_ID = :productId AND StockQuantity >= :quantity");
-            foreach ($orderItemsForStock as $item) {
-                $quantityToDecrease = $item['Quantity'] ?? 0;
-                $productId = $item['ProductID'] ?? null;
-                if ($productId && $quantityToDecrease > 0) {
-                    $stmtUpdateStock->execute([':quantity' => $quantityToDecrease, ':productId' => $productId]);
-                    if ($stmtUpdateStock->rowCount() == 0) {
-                        throw new Exception("Could not decrease stock sufficiently for Product ID {$productId}. Status not updated.");
-                    }
-                }
-            }
-        }
-
-        $logDesc = "Admin (ID: {$_SESSION['user_id']}) updated status for Order #" . $orderId . " to '" . htmlspecialchars($newStatus) . "'";
-        $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Order Status Update', ?, 'Order', ?)");
-        $logStmt->execute([$_SESSION['user_id'], $orderId, $logDesc]);
-
-        $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId";
-        $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus);
-        $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]);
-        $updatedCount = $stmtUpdateStatus->rowCount();
-
-        $pdo->commit();
-
-        $successMsg = "Order #$orderId status updated to '$newStatus'.";
-        if ($shouldDecreaseStock && $updatedCount > 0) { $successMsg .= " Stock levels adjusted."; } // Add stock info if status actually changed
-
-        if ($updatedCount > 0 || ($shouldDecreaseStock && !empty($orderItemsForStock)) ) { // Success if status changed OR if stock was adjusted
-            $_SESSION['flash_message'] = $successMsg;
-            send_json_response(true, $successMsg, 200);
-        } elseif ($currentStatus === $newStatus) {
-             send_json_response(true, "Order #$orderId status already set to '$newStatus'. No change made.", 200);
-        } else {
-             send_json_response(false, "Order #$orderId status not updated. Current status may already be '$newStatus' or order not found.", 404);
-        }
-    } catch (Exception $e) {
-        if ($pdo->inTransaction()) { $pdo->rollBack(); }
-        $errorMessage = 'Error updating order: ' . $e->getMessage();
-        error_log("AJAX Order Status Update Error (OrderID: $orderId): " . $e->getMessage());
-        send_json_response(false, $errorMessage, 500);
-    }
 }
 
 // ==============================================
@@ -174,6 +76,7 @@ if ($pdo && empty($dbError)) {
     if (!$order_id_from_url) {
         $dbError = "No Order ID specified in the URL.";
         $orderDetails = null;
+        $pageTitle = "Invalid Order Request";
     } else {
         try {
             $sqlOrder = "
@@ -190,6 +93,42 @@ if ($pdo && empty($dbError)) {
             if ($orderDetails) {
                 $pageTitle = "Order Details #" . htmlspecialchars($orderDetails['OrderID']);
 
+                // --- Automatically update PaymentStatus to 'Paid' if OrderStatus is 'Delivered' ---
+                if ($orderDetails['OrderStatus'] === 'Delivered' && $orderDetails['PaymentStatus'] !== 'Paid') {
+                    try {
+                        $pdo->beginTransaction(); // Start transaction for this specific update
+
+                        $updatePaymentSql = "UPDATE Orders SET PaymentStatus = 'Paid' WHERE OrderID = :order_id AND PaymentStatus != 'Paid'";
+                        $stmtUpdatePayment = $pdo->prepare($updatePaymentSql);
+                        $stmtUpdatePayment->execute([':order_id' => $orderDetails['OrderID']]);
+
+                        if ($stmtUpdatePayment->rowCount() > 0) {
+                            $orderDetails['PaymentStatus'] = 'Paid'; // Update for current display
+
+                            // Log this system action
+                            $logDesc = "System automatically updated PaymentStatus to 'Paid' for Order #{$orderDetails['OrderID']} because OrderStatus is 'Delivered'.";
+                            $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, ?, ?, ?, ?)");
+                            // Use a system user ID or the current admin's ID if appropriate for "system" actions triggered by a user session
+                            $systemOrAdminUserId = $_SESSION['user_id']; // Admin whose action of viewing triggered this
+                            $logStmt->execute([$systemOrAdminUserId, 'System Payment Update', $orderDetails['OrderID'], 'Order', $logDesc]);
+                            
+                            $pdo->commit(); // Commit transaction
+                            
+                            // Set a flash message for the admin AFTER commit
+                            $_SESSION['flash_message'] = "Order #" . $orderDetails['OrderID'] . " is 'Delivered'. Payment status automatically updated to 'Paid'.";
+                        } else {
+                            $pdo->rollBack(); // No change needed or update failed, rollback
+                        }
+                    } catch (PDOException $e) {
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+                        error_log("Error auto-updating PaymentStatus for OrderID {$orderDetails['OrderID']}: " . $e->getMessage());
+                        $_SESSION['flash_error'] = "Notice: Could not automatically update payment status for order #" . $orderDetails['OrderID'] . ". Error: " . $e->getMessage();
+                    }
+                }
+                // --- End of automatic PaymentStatus update ---
+
                 $sqlItems = "
                     SELECT oi.OrderItemID, oi.Quantity, oi.PricePerItem, oi.LineTotal,
                            pt.Product_name, pt.Product_ID
@@ -200,18 +139,22 @@ if ($pdo && empty($dbError)) {
                 $stmtItems = $pdo->prepare($sqlItems);
                 $stmtItems->execute([':order_id' => $order_id_from_url]);
                 $orderItems = $stmtItems->fetchAll();
+
             } else {
                 $dbError = "Order with ID #" . htmlspecialchars($order_id_from_url) . " not found.";
+                $pageTitle = "Order Not Found";
                 $orderDetails = null;
             }
         } catch (PDOException $e) {
             $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching order details: " . $e->getMessage();
             error_log("Admin Order Details DB Fetch Error (Order ID: $order_id_from_url): " . $e->getMessage());
+            $pageTitle = "Error Fetching Order";
             $orderDetails = null; $orderItems = [];
         }
     }
-} else if (!$pdo && empty($dbError)) { // If $pdo is null but $dbError not set by initial try-catch
+} else if (!$pdo && empty($dbError)) {
     $dbError = "Database connection is not available. Cannot load order details.";
+    $pageTitle = "Database Error";
 }
 
 
@@ -222,23 +165,28 @@ require 'adminNav.php';
 ?>
     <style>
         /* Base Admin Layout Styles should be in a shared admin CSS file */
+        body { padding-top: 60px; background-color: #f8f9fa; }
+        .main { margin-left: 190px; padding: 20px 30px; width: calc(100% - 190px); flex-grow: 1; transition: margin-left 0.3s ease, width 0.3s ease; }
         .order-details-card { background-color: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 1.5rem; border: 1px solid #dee2e6;}
         .detail-label { font-weight: bold; color: #555; display: inline-block; min-width: 140px; margin-bottom: 0.6rem;}
         .detail-value { display: inline-block; margin-bottom: 0.6rem; word-break: break-word;}
         .address-block { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #eee; }
         .items-table th, .items-table td { vertical-align: middle; font-size: 0.95em; }
         .items-table thead th { background-color: #e9ecef; color: #333; border-bottom-width: 2px; }
-        .status-select { min-width: 150px; max-width: 200px; display: inline-block; height: auto; padding: .375rem .75rem; font-size: 0.9rem; } /* Adjusted size */
-        .status-spinner { vertical-align: middle; margin-left: 8px; width: 1.2rem; height: 1.2rem; } /* Slightly larger */
-        .status-pending { color: #ffc107 !important; font-weight: bold; } /* Bootstrap warning */
-        .status-processing { color: #0dcaf0 !important; font-weight: bold; } /* Bootstrap info */
-        .status-shipped { color: #0d6efd !important; font-weight: bold; } /* Bootstrap primary */
-        .status-delivered { color: #198754 !important; font-weight: bold; } /* Bootstrap success */
-        .status-cancelled { color: #dc3545 !important; font-weight: bold; } /* Bootstrap danger */
-        .status-unknown { color: #6c757d !important; font-style: italic; } /* Bootstrap secondary */
+        /* Status display classes */
+        .status-pending { color: #ffc107 !important; font-weight: bold; }
+        .status-processing { color: #0dcaf0 !important; font-weight: bold; }
+        .status-shipped { color: #0d6efd !important; font-weight: bold; }
+        .status-delivered { color: #198754 !important; font-weight: bold; }
+        .status-cancelled { color: #dc3545 !important; font-weight: bold; }
+        .status-unknown { color: #6c757d !important; font-style: italic; }
         .breadcrumb { background-color: #e9ecef; padding: 0.75rem 1rem; font-size: 0.9rem; border-radius: .25rem;}
         .breadcrumb-item a { text-decoration: none; }
         .breadcrumb-item.active { color: #6c757d; }
+        .alert { margin-bottom: 20px; }
+
+        @media (max-width: 992px) { .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } }
+        @media (max-width: 768px) { .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } }
     </style>
 </head> <body> <div class="main">
     <nav aria-label="breadcrumb">
@@ -249,9 +197,10 @@ require 'adminNav.php';
       </ol>
     </nav>
 
-    <div id="messageArea" class="container-fluid" style="max-width: 1200px; margin: 0 auto 20px auto;"> <?php if (!empty($dbError) && !$pdo): ?>
+    <div id="messageArea" class="container-fluid" style="max-width: 1200px; margin: 0 auto 20px auto;">
+        <?php if (!empty($dbError) && !$pdo && $pageTitle !== "Invalid Order Request" && $pageTitle !== "Order Not Found"): // Show main DB connection error if $pdo is null and no specific error already set for order fetching ?>
             <div class='alert alert-danger fw-bold' role='alert'><i class="bi bi-exclamation-octagon-fill"></i> Database Connection Error: <?= nl2br(htmlspecialchars($dbError)) ?><br>Order details cannot be displayed.</div>
-        <?php elseif (!empty($dbError)): ?>
+        <?php elseif (!empty($dbError)): // Show other DB or order fetching errors ?>
             <div class='alert alert-warning' role='alert'><?= nl2br(htmlspecialchars($dbError)) ?></div>
         <?php endif; ?>
         <?php if (!empty($flashMessage)): ?>
@@ -268,7 +217,7 @@ require 'adminNav.php';
          <?php endif; ?>
     </div>
 
-    <?php if ($orderDetails && !$dbError): ?>
+    <?php if ($orderDetails && empty($dbError)): // Check $dbError again to ensure order-specific fetch errors are not overriding $orderDetails existence ?>
         <div class="order-details-card">
             <h2 class="text-center border-bottom pb-2 mb-4">Order #<?= htmlspecialchars($orderDetails['OrderID']) ?> Details</h2>
 
@@ -277,22 +226,30 @@ require 'adminNav.php';
                     <h5><i class="bi bi-receipt-cutoff"></i> Order Information</h5>
                     <p><span class="detail-label">Order ID:</span> <span class="detail-value fw-bold"><?= htmlspecialchars($orderDetails['OrderID']) ?></span></p>
                     <p><span class="detail-label">Date Placed:</span> <span class="detail-value"><?= htmlspecialchars(date('M d, Y, h:i A', strtotime($orderDetails['OrderDate']))) ?></span></p>
+                    
+                    <div class="mt-3">
+                        <span class="detail-label">Current Status:</span>
+                        <?php
+                            $currentOrderStatus = $orderDetails['OrderStatus'] ?? 'N/A';
+                            $statusDisplayClasses = [
+                                'pending'    => 'status-pending',
+                                'processing' => 'status-processing',
+                                'shipped'    => 'status-shipped',
+                                'delivered'  => 'status-delivered',
+                                'cancelled'  => 'status-cancelled',
+                            ];
+                            $statusClass = $statusDisplayClasses[strtolower($currentOrderStatus)] ?? 'status-unknown';
+                        ?>
+                        <span class="detail-value <?= htmlspecialchars($statusClass) ?> ps-2 pe-2" style="font-size: 0.95rem; border-radius: .25rem; padding-top: .25rem; padding-bottom: .25rem; display: inline-block;">
+                            <?= htmlspecialchars($currentOrderStatus) ?>
+                        </span>
+                    </div>
+
                     <p><span class="detail-label">Payment Method:</span> <span class="detail-value"><?= htmlspecialchars($orderDetails['PaymentMethod'] ?? 'N/A') ?></span></p>
                     <p><span class="detail-label">Payment Status:</span> <span class="detail-value fw-bold <?= strtolower(htmlspecialchars($orderDetails['PaymentStatus'] ?? 'unknown')) === 'paid' ? 'text-success' : 'text-warning' ?>"><?= htmlspecialchars($orderDetails['PaymentStatus'] ?? 'N/A') ?></span></p>
                     <p><span class="detail-label">Transaction ID:</span> <span class="detail-value"><?= htmlspecialchars($orderDetails['TransactionID'] ?? 'N/A') ?></span></p>
                     <p class="mb-lg-0"><span class="detail-label">Total Amount:</span> <span class="detail-value fs-5 fw-bold text-success">₱<?= number_format($orderDetails['TotalAmount'], 2) ?></span></p>
 
-                    <div class="mt-3 mt-lg-0">
-                        <label for="status-select-<?= $orderDetails['OrderID'] ?>" class="detail-label d-block mb-1">Current Status:</label>
-                        <div class="d-inline-flex align-items-center">
-                            <select id="status-select-<?= $orderDetails['OrderID'] ?>" class="form-select form-select-md status-select" data-order-id="<?= htmlspecialchars($orderDetails['OrderID']) ?>" onchange="updateSingleOrderStatus(this)">
-                                 <?php foreach ($orderStatuses as $status): ?>
-                                     <option value="<?= htmlspecialchars($status) ?>" <?= ($orderDetails['OrderStatus'] == $status) ? 'selected' : '' ?>><?= htmlspecialchars($status) ?></option>
-                                 <?php endforeach; ?>
-                             </select>
-                             <span class="spinner-border spinner-border-sm status-spinner ms-2" role="status" aria-hidden="true" style="display: none;"></span>
-                         </div>
-                     </div>
                       <?php if(!empty($orderDetails['Notes'])): ?>
                          <p class="mt-3"><span class="detail-label">Order Notes (from customer):</span></p>
                          <div class="detail-value bg-light p-2 rounded border" style="display: block; white-space: pre-wrap;"><?= nl2br(htmlspecialchars($orderDetails['Notes'])) ?></div>
@@ -375,109 +332,34 @@ require 'adminNav.php';
                 <a href="adminOrders.php" class="btn btn-outline-secondary"><i class="bi bi-arrow-left-circle"></i> Back to Orders List</a>
             </div>
         </div>
-    <?php elseif(empty($dbError) && $order_id_from_url): // Order ID was valid but order wasn't found ?>
+    <?php elseif(empty($dbError) && $order_id_from_url && !$orderDetails): // Case: Order ID in URL, no DB connection error, but order not found
+         ?>
          <div class='alert alert-warning text-center' role='alert'>
              Order #<?= htmlspecialchars($order_id_from_url) ?> could not be found.
              <br><a href="adminOrders.php" class="btn btn-sm btn-secondary mt-2">Back to Orders List</a>
          </div>
-    <?php elseif(empty($dbError) && !$order_id_from_url): // No order ID provided in URL ?>
+    <?php elseif(empty($dbError) && !$order_id_from_url): // Case: No Order ID in URL, no DB connection error
+         ?>
          <div class='alert alert-info text-center' role='alert'>
              No Order ID was specified. Please select an order from the list.
              <br><a href="adminOrders.php" class="btn btn-sm btn-secondary mt-2">Go to Orders List</a>
          </div>
     <?php endif; ?>
 
-</div> <?php require 'adminFooter.php'; // Assumes this closes body and html tags ?>
+</div> <?php require 'adminFooter.php'; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<?php /* DataTables JS not strictly needed for this details page, but harmless if included by adminFooter
-<script src="https://cdn.datatables.net/2.0.7/js/dataTables.js"></script>
-<script src="https://cdn.datatables.net/2.0.7/js/dataTables.bootstrap5.js"></script>
-*/ ?>
 
 <script>
-    function updateSingleOrderStatus(selectElement) {
-        const select = $(selectElement);
-        const orderId = select.data('order-id');
-        const newStatus = select.val();
-        const originalStatusValue = select.find('option').filter(function() { return this.defaultSelected; }).val() || select.find('option:selected').text();
-        const spinner = select.siblings('.status-spinner');
-
-        if (!newStatus || newStatus === originalStatusValue) { return; }
-
-        const stockDecreaseStatusJS = '<?= $stockDecreaseStatus // PHP var to JS ?>'; // Get status from PHP
-        let confirmationMsg = `Are you sure you want to update Order #${orderId} status to "${newStatus}"?`;
-        if (newStatus === stockDecreaseStatusJS && originalStatusValue !== stockDecreaseStatusJS && originalStatusValue !== 'Delivered' && originalStatusValue !== 'Cancelled') {
-            confirmationMsg += ' This action may adjust stock levels.';
-        }
-
-        if (!confirm(confirmationMsg)) {
-             select.val(originalStatusValue);
-             return;
-        }
-
-        select.prop('disabled', true);
-        spinner.show();
-        $('#messageArea .status-update-alert').remove(); // Clear previous AJAX alerts
-
-        const formData = new FormData();
-        formData.append('action', 'update_single_order_status');
-        formData.append('OrderID', orderId);
-        formData.append('new_status', newStatus);
-
-        fetch(`adminOrderDetails.php?order_id=${orderId}`, { // POST to current page
-            method: 'POST',
-            body: formData,
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        })
-        .then(response => {
-             if (response.status === 401 || response.status === 403) {
-                 return response.json().then(data => { throw new Error(data.message || `Authorization error (${response.status})`); });
-             }
-             if (!response.ok) {
-                return response.text().then(text => { throw new Error(text || `Server error (${response.status})`) });
-            }
-            const contentType = response.headers.get("content-type");
-             if (contentType && contentType.indexOf("application/json") !== -1) { return response.json(); }
-             else {
-                return response.text().then(text => {throw new Error("Received non-JSON response from server: " + text.substring(0,200))});
-             }
-        })
-        .then(data => {
-            if (data.success) {
-                // Session flash message is set by PHP, page reload will show it.
-                window.location.reload();
-            } else {
-                throw new Error(data.message || 'Update failed on server.');
-            }
-        })
-        .catch(error => {
-            console.error('Single Order Status Update Error:', error);
-            let friendlyError = `Update failed for Order #${orderId}: ${error.message}`;
-            $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert'>${friendlyError}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`);
-            select.val(originalStatusValue); // Revert dropdown
-        })
-        .finally(() => {
-            select.prop('disabled', false); // Always re-enable select unless page reloads
-            spinner.hide();
-            setTimeout(() => {
-                $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); });
-            }, 7000);
-        });
-    }
-
     $(document).ready(function() {
-        // Auto-hide initial page load flash messages (not ones from AJAX)
+        // Auto-hide initial page load flash messages (both success and error types)
         setTimeout(function() {
-            $('#messageArea .alert:not(.status-update-alert)').fadeOut('slow', function() { $(this).remove(); });
-        }, 5000);
+            $('#messageArea .alert-dismissible').fadeOut('slow', function() { $(this).remove(); });
+        }, 7000);
     });
 </script>
 
 <?php
-// Assumed to be in adminFooter.php:
-// </body>
-// </html>
 if ($pdo) { $pdo = null; }
 ?>
