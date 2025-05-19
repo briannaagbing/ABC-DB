@@ -1,49 +1,16 @@
--- Create the database if it doesn't exist
 CREATE DATABASE IF NOT EXISTS ABC_DB CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE ABC_DB;
 
--- Disable foreign key checks temporarily for clean setup/potential reordering
-SET FOREIGN_KEY_CHECKS=0;
+-- SET FOREIGN_KEY_CHECKS=0;
 
--- Drop existing tables in reverse dependency order (if running multiple times)
--- Note: Dropping tables that depend on Users, UserTypes, AdminTable, UserTable first
-DROP TABLE IF EXISTS AdminActivityLog;
-DROP TABLE IF EXISTS ContactMessages;
-DROP TABLE IF EXISTS PurchaseOrderItems;
-DROP TABLE IF EXISTS PurchaseOrders;
-DROP TABLE IF EXISTS Suppliers;
-DROP TABLE IF EXISTS OrderItems;
-DROP TABLE IF EXISTS OrderTable;
-DROP TABLE IF EXISTS Orders;
-DROP TABLE IF EXISTS CartTable;
-DROP TABLE IF EXISTS ImageTable;
-DROP TABLE IF EXISTS AddressTable; -- Depends on UserTable/Users
--- Now drop product-related tables that don't depend on users
-DROP TABLE IF EXISTS ProductImages;
-DROP TABLE IF EXISTS ProductDescriptions;
-DROP TABLE IF EXISTS ProductTable;
-DROP TABLE IF EXISTS CategoryTable;
-DROP TABLE IF EXISTS PaymentTable;
--- Finally, drop the user-related tables being replaced/created
-DROP TABLE IF EXISTS UserTable;     -- Will be merged
-DROP TABLE IF EXISTS AdminTable;    -- Will be merged
-DROP TABLE IF EXISTS AdminReplies;    -- Will be merged
-DROP TABLE IF EXISTS Users;         -- The new merged table
-DROP TABLE IF EXISTS UserTypes;     -- The new type table
-
-
--- ==================================================================
--- User Management Tables (Merged + Types)
--- ==================================================================
-
--- User Types Table (NEW)
+-- User Types Table 
 CREATE TABLE UserTypes (
     UserTypeID INT AUTO_INCREMENT PRIMARY KEY,
     TypeName VARCHAR(50) NOT NULL UNIQUE COMMENT 'Name of the user type (e.g., Admin, Customer)',
     Description TEXT NULL COMMENT 'Optional description of the user type/role'
 ) ENGINE=InnoDB COMMENT='Defines different types/roles for users';
 
--- Users Table (Merged AdminTable and UserTable) (NEW)
+-- Users Table 
 CREATE TABLE Users (
     UserID INT AUTO_INCREMENT PRIMARY KEY NOT NULL,
     UserTypeID INT NOT NULL COMMENT 'FK to UserTypes table, defines the role',
@@ -62,11 +29,7 @@ CREATE TABLE Users (
 ) ENGINE=InnoDB COMMENT='Stores all user accounts (customers, admins, etc.)';
 
 
--- ==================================================================
--- Supporting User Information
--- ==================================================================
-
--- Address Table (References the new Users table)
+-- Address Table 
 CREATE TABLE AddressTable (
     Address_ID INT AUTO_INCREMENT PRIMARY KEY NOT NULL,
     UserID INT NOT NULL COMMENT 'FK to the new Users table',
@@ -81,9 +44,6 @@ CREATE TABLE AddressTable (
 ) ENGINE=InnoDB COMMENT='Stores shipping/billing addresses for users';
 
 
--- ==================================================================
--- Product Catalog Tables (Unchanged from previous normalized version)
--- ==================================================================
 
 CREATE TABLE CategoryTable (
     Category_ID INT AUTO_INCREMENT PRIMARY KEY NOT NULL,
@@ -121,11 +81,8 @@ CREATE TABLE ProductImages (
 ) ENGINE=InnoDB COMMENT='Stores multiple images per product (Normalized)';
 
 
--- ==================================================================
--- Ordering and Cart Tables (References the new Users table)
--- ==================================================================
 
--- Cart Table (References the new Users table)
+-- Cart Table 
 CREATE TABLE CartTable (
     Cart_ID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL COMMENT 'FK linking to the new Users table',
@@ -138,7 +95,7 @@ CREATE TABLE CartTable (
     CHECK (Quantity > 0)
 ) ENGINE=InnoDB COMMENT='Shopping Cart Items';
 
--- Orders Table (References the new Users table)
+-- Orders Table 
 CREATE TABLE Orders (
     OrderID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL COMMENT 'FK linking to the new Users table',
@@ -162,7 +119,7 @@ CREATE TABLE Orders (
     FOREIGN KEY (BillingAddress_ID) REFERENCES AddressTable (Address_ID) ON DELETE SET NULL
 ) ENGINE=InnoDB COMMENT='Stores main order header information';
 
--- OrderItems Table (Unchanged, indirectly links to Users via Orders)
+-- OrderItems Table 
 CREATE TABLE OrderItems (
     OrderItemID INT AUTO_INCREMENT PRIMARY KEY,
     OrderID INT NOT NULL,
@@ -176,10 +133,6 @@ CREATE TABLE OrderItems (
 ) ENGINE=InnoDB COMMENT='Stores individual items within each order';
 
 
--- ==================================================================
--- Supplier and Purchasing Tables (References the new Users table for AdminID)
--- ==================================================================
-
 CREATE TABLE Suppliers (
     SupplierID INT AUTO_INCREMENT PRIMARY KEY,
     SupplierName VARCHAR(100) NOT NULL UNIQUE,
@@ -192,7 +145,7 @@ CREATE TABLE Suppliers (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB COMMENT='Stores information about product suppliers';
 
--- Purchase Orders Table (References the new Users table for who performed the action)
+-- Purchase Orders Table
 CREATE TABLE PurchaseOrders (
     PurchaseOrderID INT AUTO_INCREMENT PRIMARY KEY,
     SupplierID INT NOT NULL,
@@ -206,7 +159,7 @@ CREATE TABLE PurchaseOrders (
     FOREIGN KEY (PerformedByUserID) REFERENCES Users(UserID) ON DELETE SET NULL -- Keep PO if user deleted, but lose link
 ) ENGINE=InnoDB COMMENT='Header information for purchase orders placed with suppliers';
 
--- PurchaseOrderItems Table (Unchanged, indirectly links to Users via PurchaseOrders)
+-- PurchaseOrderItems Table
 CREATE TABLE PurchaseOrderItems (
     POItemID INT AUTO_INCREMENT PRIMARY KEY,
     PurchaseOrderID INT NOT NULL,
@@ -221,11 +174,7 @@ CREATE TABLE PurchaseOrderItems (
 ) ENGINE=InnoDB COMMENT='Line items for each purchase order';
 
 
--- ==================================================================
--- Utility and Logging Tables (References the new Users table)
--- ==================================================================
-
--- Contact Messages Table (References the new Users table)
+-- Contact Messages Table 
 CREATE TABLE ContactMessages (
     MessageID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NULL COMMENT 'FK to Users table (if submitted by logged-in user)',
@@ -239,7 +188,7 @@ CREATE TABLE ContactMessages (
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE SET NULL -- Keep message if user deleted
 ) ENGINE=InnoDB COMMENT='Stores messages sent via contact form';
 
--- Admin Activity Log Table (References the new Users table)
+-- Admin Activity Log Table 
 CREATE TABLE AdminActivityLog (
     LogID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NULL COMMENT 'FK to Users table (user performing action, typically Admin type), NULL if system/user deleted',
@@ -254,4 +203,4 @@ CREATE TABLE AdminActivityLog (
 
 
 -- Re-enable foreign key checks
-SET FOREIGN_KEY_CHECKS=1;
+-- SET FOREIGN_KEY_CHECKS=1;

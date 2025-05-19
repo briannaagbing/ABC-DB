@@ -60,8 +60,8 @@ function send_json_response($success, $message, $httpCode = 200, $data = []) {
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$db_username = "root"; // Renamed for clarity
-$db_password = "";     // Renamed for clarity
+$db_username = "root"; 
+$db_password = "";     
 $database = "ABC_DB";
 $pdo = null;
 $dbError = '';
@@ -70,7 +70,17 @@ $dbError = '';
 $currentStatuses = ['Pending', 'Processing', 'Shipped'];
 $completedStatuses = ['Delivered', 'Cancelled'];
 $orderStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']; // All possible for dropdown
-$stockDecreaseStatus = 'Shipped'; // Status upon which stock should be decreased
+$stockDecreaseStatus = 'Shipped'; 
+
+// Define the hierarchy of statuses for progression logic
+$statusHierarchy = [
+    'Pending'    => 1,
+    'Processing' => 2,
+    'Shipped'    => 3,
+    'Delivered'  => 4, // Terminal (forward progression)
+    'Cancelled'  => 5  // Also considered a terminal state by rank, with special transition rules
+];
+$jsStatusHierarchy = json_encode($statusHierarchy); // For use in JavaScript
 
 // Initialize data arrays
 $currentOrders = [];
@@ -95,15 +105,12 @@ try {
 
 // ======================================================
 // --- PROCESS AJAX SINGLE ORDER STATUS UPDATE ---
-// (This allows status updates directly from the orders list page)
 // ======================================================
 if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_single_order_status') {
-    // Admin auth already checked for general page access.
-    // This re-check is good for defense-in-depth for AJAX actions.
     if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_type_id']) || (int)$_SESSION['user_type_id'] !== $adminTypeId) {
          send_json_response(false, 'Admin privileges required for this action.', 403);
     }
-    $currentAdminUserId = $_SESSION['user_id']; // For logging
+    $currentAdminUserId = $_SESSION['user_id']; 
 
     $orderId = filter_input(INPUT_POST, 'OrderID', FILTER_VALIDATE_INT);
     $newStatus = $_POST['new_status'] ?? null;
@@ -119,13 +126,35 @@ if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_
         if (!$currentOrder) { send_json_response(false, "Order #{$orderId} not found.", 404); }
         $currentStatus = $currentOrder['OrderStatus'];
 
-        // If status is already the new status, no need to update (unless stock logic needs to re-run, but typically not)
         if ($currentStatus === $newStatus) {
-            send_json_response(true, "Order #{$orderId} status already set to '$newStatus'. No change made.", 200);
+            send_json_response(true, "Order #{$orderId} status is already '$newStatus'. No change made.", 200);
         }
 
-        // Determine if stock should be decreased (only if moving TO $stockDecreaseStatus from a non-final state)
-        $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && $currentStatus !== 'Delivered' && $currentStatus !== 'Cancelled');
+        // --- BEGIN STATUS TRANSITION VALIDATION (using global $statusHierarchy) ---
+        global $statusHierarchy; // Make sure it's accessible here
+        $currentRank = $statusHierarchy[$currentStatus] ?? 0; 
+        $newRank     = $statusHierarchy[$newStatus] ?? 0;
+
+        // Rule 1: Cannot change status if it's already 'Delivered' or 'Cancelled'
+        if (in_array($currentStatus, ['Delivered', 'Cancelled'])) {
+            send_json_response(false, "Order #{$orderId} is already '{$currentStatus}' and its status cannot be changed.", 400);
+        }
+
+        // Rule 2: Handle transitions to 'Cancelled'
+        if ($newStatus === 'Cancelled') {
+            if (!in_array($currentStatus, ['Pending', 'Processing'])) {
+                send_json_response(false, "Order #{$orderId} cannot be 'Cancelled' from '{$currentStatus}'. Only 'Pending' or 'Processing' orders can be cancelled by an admin this way.", 400);
+            }
+        }
+        // Rule 3: For other non-terminal, non-cancellation transitions, enforce forward movement.
+        else if (isset($statusHierarchy[$newStatus]) && $statusHierarchy[$newStatus] < $statusHierarchy['Cancelled']) { 
+            if ($newRank <= $currentRank) { 
+                 send_json_response(false, "Cannot change order status from '{$currentStatus}' back to '{$newStatus}'. Status changes must follow a forward progression (e.g., Pending -> Processing -> Shipped -> Delivered).", 400);
+            }
+        }
+        // --- END STATUS TRANSITION VALIDATION ---
+
+        $shouldDecreaseStock = ($newStatus === $stockDecreaseStatus && $currentStatus !== $stockDecreaseStatus && !in_array($currentStatus, ['Delivered', 'Cancelled']));
 
         $pdo->beginTransaction();
 
@@ -135,14 +164,13 @@ if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_
             $orderItemsForStock = $stmtItems->fetchAll();
 
             if (empty($orderItemsForStock)) {
-                // This might be an issue or an order with no physical items. Log it.
                 error_log("Warning: Order #$orderId has no items to decrease stock for during status update to '$newStatus'.");
             }
 
             $stmtUpdateStock = $pdo->prepare(
                 "UPDATE ProductTable
                  SET StockQuantity = GREATEST(0, StockQuantity - :qty_to_decrease)
-                 WHERE Product_ID = :productId AND StockQuantity >= :qty_needed" // Ensure stock doesn't go negative due to this operation
+                 WHERE Product_ID = :productId AND StockQuantity >= :qty_needed" 
             );
 
             foreach ($orderItemsForStock as $item) {
@@ -153,7 +181,7 @@ if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_
                     $updateSuccess = $stmtUpdateStock->execute([
                         ':qty_to_decrease' => $quantityToDecrease,
                         ':productId'       => $productId,
-                        ':qty_needed'      => $quantityToDecrease // Check if enough stock exists
+                        ':qty_needed'      => $quantityToDecrease 
                     ]);
                     if (!$updateSuccess || $stmtUpdateStock->rowCount() == 0) {
                         throw new Exception("Could not decrease stock sufficiently for Product ID {$productId} (Needed: {$quantityToDecrease}). Order status not updated.");
@@ -162,13 +190,11 @@ if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_
             }
         }
 
-        // Log admin activity
         $logDesc = "Admin (ID: {$currentAdminUserId}) updated status for Order #{$orderId} from '{$currentStatus}' to '" . htmlspecialchars($newStatus) . "'";
-        if ($shouldDecreaseStock && !empty($orderItemsForStock)) { $logDesc .= " (Stock Levels Adjusted)"; } // Add if stock was actually touched
+        if ($shouldDecreaseStock && !empty($orderItemsForStock)) { $logDesc .= " (Stock Levels Adjusted)"; } 
         $logStmt = $pdo->prepare("INSERT INTO AdminActivityLog (UserID, ActionType, RelatedRecordID, RecordType, Description) VALUES (?, 'Order Status Update', ?, 'Order', ?)");
         $logStmt->execute([$currentAdminUserId, $orderId, $logDesc]);
 
-        // Update the Order status
         $sqlUpdateStatus = "UPDATE Orders SET OrderStatus = :newStatus WHERE OrderID = :orderId";
         $stmtUpdateStatus = $pdo->prepare($sqlUpdateStatus);
         $stmtUpdateStatus->execute([':newStatus' => $newStatus, ':orderId' => $orderId]);
@@ -179,19 +205,17 @@ if ($pdo && empty($dbError) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_
         $successMsg = "Order #$orderId status updated to '$newStatus'.";
         if ($shouldDecreaseStock && !empty($orderItemsForStock) && $updatedCount > 0) { $successMsg .= " Stock levels adjusted."; }
 
-        if ($updatedCount > 0 || ($shouldDecreaseStock && !empty($orderItemsForStock))) {
-            $_SESSION['flash_message'] = $successMsg; // For page reload to display
+        if ($updatedCount > 0 || ($shouldDecreaseStock && !empty($orderItemsForStock))) { 
+            $_SESSION['flash_message'] = $successMsg; 
             send_json_response(true, $successMsg, 200);
         } else {
-             // This path should ideally be caught by the ($currentStatus === $newStatus) check earlier
-             send_json_response(true, "Order #$orderId status update resulted in no change (possibly already '$newStatus'?).", 200);
+             send_json_response(true, "Order #$orderId status update resulted in no change (possibly already '$newStatus' or no stock operation needed).", 200);
         }
     } catch (Exception $e) {
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
-        $errorMessage = $e->getMessage(); // Get specific error for logging
+        $errorMessage = $e->getMessage(); 
         error_log("AJAX Single Order Status Update/Stock Error (OrderID $orderId): " . $errorMessage);
-        // Provide a more generic message to the user for security/simplicity
-        send_json_response(false, 'Error updating order status: ' . $errorMessage, 500);
+        send_json_response(false, 'Error updating order status: ' . htmlspecialchars($errorMessage), 500); 
     }
 }
 
@@ -232,22 +256,19 @@ if ($pdo && empty($dbError)) {
     } catch (PDOException $e) {
         $dbError .= (empty($dbError) ? '' : '<br>') . "Error fetching order data: " . $e->getMessage();
         error_log("Admin Orders DB Fetch Error: " . $e->getMessage());
-        $currentOrders = []; $completedOrders = []; // Ensure arrays are empty
+        $currentOrders = []; $completedOrders = []; 
     }
-} else if (!$pdo && empty($dbError)) { // If $pdo is null, but $dbError not set from initial connection attempt
+} else if (!$pdo && empty($dbError)) { 
      $dbError = "Database connection is not available. Cannot load orders.";
 }
 
-// Page variables for adminNav.php
 $pageTitle = "Manage Customer Orders";
-$currentPage = basename($_SERVER['PHP_SELF']); // adminOrders.php
-// $admin_username (for nav display) is typically handled by adminNav.php using $_SESSION['username']
+$currentPage = basename($_SERVER['PHP_SELF']); 
 
-// Flash messages from session (e.g., after AJAX update and page reload)
 $flashMessage = $_SESSION['flash_message'] ?? null; unset($_SESSION['flash_message']);
 $flashError = $_SESSION['flash_error'] ?? null; unset($_SESSION['flash_error']);
 
-require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SIDENAV
+require 'adminNav.php'; 
 ?>
     <style>
         /* Styles from adminHome, can be moved to a shared admin.css */
@@ -257,10 +278,11 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         .main h3 { margin-top: 2rem; margin-bottom: 1rem; text-align: center; color: #444; font-size: 1.5em; }
         .table-container { background-color: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-top: 1.5rem; overflow-x: auto; }
         .table thead th { background-color: #343a40; color: #fff; white-space: nowrap; }
-        .table th, .table td { vertical-align: middle; font-size: 0.9em; } /* Slightly smaller font for more data */
+        .table th, .table td { vertical-align: middle; font-size: 0.9em; } 
         .table .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; }
         .address-details { font-size: 0.85em; color: #555; max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; }
         .status-select { min-width: 130px; max-width: 160px; display: inline-block; height: auto; padding: .3rem .6rem; font-size: .85rem; }
+        .status-select option:disabled { color: #999 !important; background-color: #f0f0f0 !important; } /* Style for disabled options */
         .status-spinner { vertical-align: text-bottom; margin-left: 5px; width: 1rem; height: 1rem; }
         .status-pending { color: #ffc107 !important; font-weight: bold; }
         .status-processing { color: #0dcaf0 !important; font-weight: bold; }
@@ -269,13 +291,10 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         .status-cancelled { color: #dc3545 !important; font-weight: bold; }
         .status-unknown { color: #6c757d !important; font-style: italic; }
         .alert { margin-bottom: 20px; }
-        /* Responsive adjustments */
         @media (max-width: 992px) { .main { margin-left: 60px; width: calc(100% - 60px); padding: 20px; } }
         @media (max-width: 768px) { .main { margin-left: 0; padding: 20px 15px 40px 15px; width: 100%; } .main h2 { font-size: 1.6em; } .table th, .table td { white-space: normal; } .address-details { max-width: 180px; } }
     </style>
-</head> <body>
-
-<div class="main">
+</head> <body> <div class="main">
     <div style="text-align: center;"><h2><i class="bi bi-cart-check-fill"></i> Manage Customer Orders</h2></div>
 
     <div id="messageArea" class="container-fluid" style="max-width: 1320px; margin: 0 auto 20px auto;">
@@ -314,7 +333,10 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
                                     <td><?= htmlspecialchars($order['PaymentMethod']) ?></td>
                                     <td>
                                         <div class="d-flex align-items-center">
-                                            <select class="form-select form-select-sm status-select" data-order-id="<?= htmlspecialchars($order['OrderID']) ?>" onchange="updateSingleOrderStatus(this)">
+                                            <select class="form-select form-select-sm status-select" 
+                                                    data-order-id="<?= htmlspecialchars($order['OrderID']) ?>" 
+                                                    data-original-status="<?= htmlspecialchars($order['OrderStatus']) ?>" 
+                                                    onchange="updateSingleOrderStatus(this)">
                                                  <?php foreach ($orderStatuses as $status): ?>
                                                      <option value="<?= htmlspecialchars($status) ?>" <?= ($order['OrderStatus'] == $status) ? 'selected' : '' ?>><?= htmlspecialchars($status) ?></option>
                                                  <?php endforeach; ?>
@@ -379,11 +401,11 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
             </div>
         </div>
 
-    <?php elseif (!$pdo && empty($dbError)): // Fallback if $pdo is null but no $dbError set ?>
+    <?php elseif (!$pdo && empty($dbError)): ?>
          <div class='alert alert-danger text-center' role='alert'>Database connection is unavailable. Orders cannot be displayed.</div>
     <?php endif; ?>
 
-</div> <?php require 'adminFooter.php'; // Assumes this closes body and html tags ?>
+</div> <?php require 'adminFooter.php'; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
@@ -391,20 +413,69 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
 <script src="https://cdn.datatables.net/2.0.7/js/dataTables.bootstrap5.js"></script>
 
 <script>
+    const statusHierarchy = JSON.parse('<?= $jsStatusHierarchy ?>'); // Make PHP array available to JS
+
+    function initializeStatusDropdowns() {
+        document.querySelectorAll('.status-select').forEach(select => {
+            const currentOrderStatus = select.value; // The order's current status from the selected option
+            const currentRank = statusHierarchy[currentOrderStatus] || 0;
+
+            // Ensure 'data-original-status' is set to the current DB status for revert logic
+            // This is important because select.value is the *currently selected* one by the user if they changed it
+            // but initializeStatusDropdowns should work based on the order's actual current state.
+            // The select element has `data-original-status` set by PHP when the page loads initially.
+            const actualCurrentDBStatus = select.dataset.originalStatus || currentOrderStatus;
+            const actualCurrentRank = statusHierarchy[actualCurrentDBStatus] || 0;
+
+
+            Array.from(select.options).forEach(option => {
+                const optionStatus = option.value;
+                const optionRank = statusHierarchy[optionStatus] || 0;
+                let shouldBeDisabled = false;
+
+                if (optionStatus === actualCurrentDBStatus) { // Option matches the order's actual current status
+                    shouldBeDisabled = false; 
+                } else {
+                    // Rule 1: If actual current status is terminal, all other options are disabled
+                    if (actualCurrentDBStatus === 'Delivered' || actualCurrentDBStatus === 'Cancelled') {
+                        shouldBeDisabled = true;
+                    }
+                    // Rule 2: Specific rules for transitioning TO 'Cancelled'
+                    else if (optionStatus === 'Cancelled') {
+                        if (actualCurrentDBStatus !== 'Pending' && actualCurrentDBStatus !== 'Processing') {
+                            shouldBeDisabled = true;
+                        }
+                    }
+                    // Rule 3: For main progression statuses (Pending, Processing, Shipped, Delivered)
+                    // Disallow if option's rank is less than or equal to actual current rank
+                    else if (statusHierarchy[optionStatus] < statusHierarchy['Cancelled']) { 
+                        if (optionRank <= actualCurrentRank) {
+                            shouldBeDisabled = true;
+                        }
+                    }
+                    // If none of the above disable it, it's a valid forward or allowed 'Cancelled' transition
+                }
+
+                option.disabled = shouldBeDisabled;
+                option.style.color = shouldBeDisabled ? '#999' : ''; 
+                option.style.backgroundColor = shouldBeDisabled ? '#f0f0f0' : ''; 
+            });
+        });
+    }
+
     function updateSingleOrderStatus(selectElement) {
         const select = $(selectElement);
         const orderId = select.data('order-id');
         const newStatus = select.val();
-        // Correctly get original status from the selected option before change
-        const originalStatus = select.find('option').filter(function() { return this.defaultSelected; }).val() || select.data('original-status'); // Fallback if needed
-
-        if (!select.data('original-status')) { // Store it first time
-            select.data('original-status', originalStatus);
-        }
+        // Use the 'data-original-status' attribute which was set by PHP on page load
+        const originalStatus = select.data('original-status'); 
 
         const spinner = select.siblings('.status-spinner');
 
-        if (!newStatus || newStatus === originalStatus) { return; }
+        if (!newStatus || newStatus === originalStatus) { 
+            initializeStatusDropdowns(); // Re-check disabled states if selection reverted to original
+            return; 
+        }
 
         const stockDecreaseStatusJS = '<?= $stockDecreaseStatus ?>';
         let confirmationMsg = `Are you sure you want to update Order #${orderId} status from "${originalStatus}" to "${newStatus}"?`;
@@ -413,10 +484,12 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         }
 
         if (!confirm(confirmationMsg)) {
-             select.val(originalStatus); return;
+             select.val(originalStatus); 
+             initializeStatusDropdowns(); // Re-apply disabled states for the reverted dropdown value
+             return;
         }
 
-        select.prop('disabled', true);
+        select.prop('disabled', true); 
         spinner.show();
         $('#messageArea .status-update-alert').remove();
 
@@ -425,7 +498,7 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         formData.append('OrderID', orderId);
         formData.append('new_status', newStatus);
 
-        fetch('adminOrders.php', { // AJAX POST to current page (adminOrders.php)
+        fetch('adminOrders.php', { 
             method: 'POST',
             body: formData,
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -434,8 +507,8 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
              if (response.status === 401 || response.status === 403) {
                  return response.json().then(data => { throw new Error(data.message || `Authorization Error (${response.status})`); });
              }
-             if (!response.ok) { // For other errors like 500, 400, etc.
-                return response.text().then(text => { // Try to get text for more info
+             if (!response.ok) { 
+                return response.text().then(text => { 
                      try { const data = JSON.parse(text); throw new Error(data.message || `Server Error (${response.status})`); }
                      catch (e) { throw new Error(text || `Server Error (${response.status})`); }
                  });
@@ -451,26 +524,22 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         })
         .then(data => {
             if (data.success) {
-                // Session flash message is set by PHP on successful AJAX. Reload to display.
-                window.location.reload();
+                window.location.reload(); 
             } else {
-                throw new Error(data.message || 'Update failed on server for an unknown reason.');
+                throw new Error(data.message || 'Update failed on server. The status change might be invalid.');
             }
         })
         .catch(error => {
             console.error('Single Order Status Update Error:', error);
             $('#messageArea').prepend(`<div class='alert alert-danger alert-dismissible fade show status-update-alert' role='alert'>Update failed for Order #${orderId}: ${error.message}<button type='button' class='btn-close' data-bs-dismiss='alert'></button></div>`);
-            select.val(originalStatus); // Revert dropdown on error
+            select.val(originalStatus); 
+            select.prop('disabled', false); 
+            initializeStatusDropdowns(); // Re-apply disabled/enabled states after reverting due to error
         })
         .finally(() => {
-            // Re-enable select only if there was an error directly related to this update attempt.
-            // Since we reload on success, this mainly applies to client-side or network errors before success.
-             if ($(`#messageArea .status-update-alert:contains('Order #${orderId}')`).hasClass('alert-danger')) {
-                 select.prop('disabled', false);
-            } else if (!select.prop('disabled')) { // If not disabled by error, but also not reloaded means JS error.
-                select.prop('disabled', false);
-            }
-            spinner.hide();
+             if (!select.prop('disabled')) {
+                spinner.hide();
+             }
             setTimeout(() => {
                 $('#messageArea .status-update-alert').fadeOut('slow', function(){ $(this).remove(); });
             }, 7000);
@@ -478,11 +547,15 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
     }
 
     $(document).ready(function() {
-        // Store original status for each select for reliable revert on cancel/error
-        $('.status-select').each(function() {
-            $(this).data('original-status', $(this).val());
-        });
+        // Set data-original-status for each select on page load using the server-rendered selected value.
+        // This is done by PHP now using: data-original-status="<?= htmlspecialchars($order['OrderStatus']) ?>"
+        
+        initializeStatusDropdowns();
 
+        $('#currentOrdersTable').on('draw.dt', function () {
+            initializeStatusDropdowns();
+        });
+        
         setTimeout(function() {
             $('#messageArea .alert:not(.status-update-alert)').fadeOut('slow', function() { $(this).remove(); });
         }, 5000);
@@ -490,7 +563,7 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
         try {
              const commonDtOptions = {
                  "pageLength": 10,
-                 "order": [[ 2, 'desc' ]], // Default sort by Order Date desc
+                 "order": [[ 2, 'desc' ]], 
                  "language": {
                      "search": "_INPUT_",
                      "searchPlaceholder": "Filter orders...",
@@ -519,8 +592,6 @@ require 'adminNav.php'; // Assumes adminNav.php starts HTML/HEAD/BODY/HEADER/SID
 </script>
 
 <?php
-// Assumed to be in adminFooter.php:
-// </body>
-// </html>
 if ($pdo) { $pdo = null; }
+// Assuming adminFooter.php closes </body> and </html>
 ?>

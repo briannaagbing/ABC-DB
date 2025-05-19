@@ -1,4 +1,3 @@
-       /* --- Base Layout Styles (Consistent User Layout) --- */
         html, body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; font-size: 16px; height: 100%; background-color: #f8f9fa; color: #333; }
         html { box-sizing: border-box; }
         *, *:before, *:after { box-sizing: inherit; }
@@ -37,8 +36,28 @@
         .dataTables_wrapper .dataTables_filter input { margin-left: 0.5em; border-radius: 4px; padding: 0.3rem 0.5rem; border: 1px solid #ccc; }
         .table th, .table td { vertical-align: middle; font-size: 0.95em; }
         .table thead th { background-color: #343a40; color: #fff; }
-        .btn-sm { padding: 0.2rem 0.5rem; font-size: 0.8em; margin-right: 5px; }
+         .btn-sm { 
+            padding: 0.2rem 0.5rem; 
+            font-size: 0.8em; 
+            margin-right: 5px;
+            line-height: 1.5; /* Ensuring consistent line-height for comparison */
+            vertical-align: middle; /* Ensuring consistent vertical alignment */
+        }
+        
+        /* Custom class for a smaller cancel button - MODIFIED for higher specificity and !important */
+        .btn.btn-cancel-xs, button.btn-cancel-xs { /* More specific selector */
+            padding: 0.15rem 0.4rem !important; /* Using values from your last CSS for this class */
+            font-size: 0.7em !important;      /* Using values from your last CSS for this class */
+            line-height: 1.3 !important;      /* Adjusted line-height for smaller font */
+            vertical-align: middle !important; /* To align with other btn-sm if heights differ slightly */
+        }
+        .btn.btn-cancel-xs i, button.btn-cancel-xs i {
+            font-size: 0.8em !important; /* Using values from your last CSS for this class's icon */
+            vertical-align: middle; /* Helps keep icon centered if text wrapping/line height issues occur */
+        }
+
         .alert { margin-bottom: 20px; }
+        
         /* Status text styling (copied from adminOrders) */
         .status-pending { color: #ffc107; font-weight: bold; }
         .status-processing { color: #0dcaf0; font-weight: bold; }
@@ -61,3 +80,4 @@
              footer { margin-left: 0; width: 100%; } /* Adjust footer */
          }
          @media (max-width: 480px) { .main h2 { font-size: 1.4em; } .table th, .table td { font-size: 0.85em; } }
+

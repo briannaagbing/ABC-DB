@@ -29,12 +29,9 @@ if (!isset($_SESSION['user_type_id'])) {
 if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
     // User is logged in, but does not have the required UserTypeID for this page.
     if ((int)$_SESSION['user_type_id'] === $adminUserTypeId) {
-        // If the user is an admin, redirect them to their dashboard.
-        // Admins should have a different interface for viewing/managing all orders.
         header("Location: adminHome.php?error=AccessDeniedToUserOrdersPage");
         exit();
     } else {
-        // For any other authenticated but unauthorized user type.
         error_log("Unauthorized access attempt to userOrders.php by UserID: " . $_SESSION['user_id'] . " with UserTypeID: " . $_SESSION['user_type_id']);
         header("Location: signIn.php?error=AccessDeniedRoleMyOrders");
         exit();
@@ -42,53 +39,44 @@ if ((int)$_SESSION['user_type_id'] !== $requiredUserTypeId) {
 }
 // --- END USER TYPE ACCESS CONTROL ---
 
-// If the script reaches this point, the user is logged in AND has UserTypeID = 2.
-
 // --- Page Specific Configuration ---
-$pageTitle = "My Orders - ABC|DB"; // Title for this page (Used by userNav.php)
+$pageTitle = "My Orders - ABC|DB";
 
 // --- Configuration & DB Connection ---
 $host = "localhost";
-$db_username = "root"; // Your DB username (renamed for clarity)
-$db_password = "";     // Your DB password (renamed for clarity)
-$database = "ABC_DB"; // Your DB name
+$db_username = "root";
+$db_password = "";
+$database = "ABC_DB";
 $pdo = null;
 $dbError = '';
-$userFirstName = 'User'; // Default greeting (Will be updated if DB fetch succeeds)
+$userFirstName = 'User';
 
 // --- Define statuses ---
 $currentStatuses = ['Pending', 'Processing', 'Shipped'];
-$historyStatuses = ['Delivered', 'Cancelled'];
+$historyStatuses = ['Delivered', 'Cancelled']; // 'Cancelled' is already here
 
 // Initialize data arrays
 $currentOrders = [];
 $historyOrders = [];
+$cancelMessage = ''; // For cancellation feedback
+$cancelMessageType = ''; // For cancellation feedback type
 
-$user_id = $_SESSION['user_id']; // Get logged-in user ID (confirmed UserTypeID 2)
+$user_id = (int)$_SESSION['user_id'];
 
-// --- Define Page Categories and Icons for Sidenav (Needed before including nav) ---
+// --- Define Page Categories and Icons for Sidenav ---
 $categories = [
-    "Action Camera" => "page1.php",
-    "Digital Camera" => "page2.php",
-    "Film Camera" => "page3.php",
-    "Professional Camera" => "page4.php",
-    "Studio and Broadcast" => "page5.php",
-    "Accessories" => "page6.php"
+    "Action Camera" => "page1.php", "Digital Camera" => "page2.php", "Film Camera" => "page3.php",
+    "Professional Camera" => "page4.php", "Studio and Broadcast" => "page5.php", "Accessories" => "page6.php"
 ];
 $category_icons = [
-    "Action Camera" => "bi bi-camera-video",
-    "Digital Camera" => "bi bi-camera",
-    "Film Camera" => "bi bi-film",
-    "Professional Camera" => "bi bi-camera-reels",
-    "Studio and Broadcast" => "bi bi-camera-video-fill",
-    "Accessories" => "bi bi-box",
-    "Default" => "bi bi-tag-fill"
+    "Action Camera" => "bi bi-camera-video", "Digital Camera" => "bi bi-camera", "Film Camera" => "bi bi-film",
+    "Professional Camera" => "bi bi-camera-reels", "Studio and Broadcast" => "bi bi-camera-video-fill",
+    "Accessories" => "bi bi-box", "Default" => "bi bi-tag-fill"
 ];
 $currentPage = basename($_SERVER['PHP_SELF']);
 
-// --- Connect to Database & Fetch Orders ---
+// --- Connect to Database & Process Actions & Fetch Orders ---
 try {
-    // Establish PDO Connection
     $dsn = "mysql:host=$host;dbname=$database;charset=utf8mb4";
     $options = [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -97,7 +85,51 @@ try {
     ];
     $pdo = new PDO($dsn, $db_username, $db_password, $options);
 
-    // --- Fetch User's First Name for Greeting (Needed for Nav) ---
+    // --- BEGIN ORDER CANCELLATION LOGIC ---
+    if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['action']) && $_POST['action'] == 'cancel_order') {
+        if (isset($_POST['order_id_to_cancel']) && !empty($_POST['order_id_to_cancel'])) {
+            $orderIdToCancel = (int)$_POST['order_id_to_cancel'];
+
+            $stmtCheck = $pdo->prepare("SELECT OrderStatus FROM Orders WHERE OrderID = :orderId AND UserID = :userId");
+            $stmtCheck->bindParam(':orderId', $orderIdToCancel, PDO::PARAM_INT);
+            $stmtCheck->bindParam(':userId', $user_id, PDO::PARAM_INT);
+            $stmtCheck->execute();
+            $orderToCancel = $stmtCheck->fetch();
+
+            if ($orderToCancel) {
+                if (strtolower($orderToCancel['OrderStatus']) === 'pending') {
+                    $stmtUpdate = $pdo->prepare("UPDATE Orders SET OrderStatus = 'Cancelled' WHERE OrderID = :orderId AND UserID = :userId AND OrderStatus = 'Pending'");
+                    $stmtUpdate->bindParam(':orderId', $orderIdToCancel, PDO::PARAM_INT);
+                    $stmtUpdate->bindParam(':userId', $user_id, PDO::PARAM_INT);
+                    
+                    if ($stmtUpdate->execute()) {
+                        if ($stmtUpdate->rowCount() > 0) {
+                            $cancelMessage = "Order #{$orderIdToCancel} has been successfully cancelled.";
+                            $cancelMessageType = 'success';
+                        } else {
+                            $cancelMessage = "Could not cancel Order #{$orderIdToCancel}. The order might have already been processed or cancelled, or an issue occurred. Please refresh the page.";
+                            $cancelMessageType = 'warning';
+                        }
+                    } else {
+                        $cancelMessage = "Failed to update Order #{$orderIdToCancel}. Please try again.";
+                        $cancelMessageType = 'danger';
+                        error_log("Order Cancellation Update Failed (User ID: $user_id, Order ID: $orderIdToCancel): Statement execution failed.");
+                    }
+                } else {
+                    $cancelMessage = "Order #{$orderIdToCancel} cannot be cancelled as it is no longer in 'Pending' status. Current status: " . htmlspecialchars($orderToCancel['OrderStatus']) . ".";
+                    $cancelMessageType = 'warning';
+                }
+            } else {
+                $cancelMessage = "Order #{$orderIdToCancel} not found or you do not have permission to modify it.";
+                $cancelMessageType = 'danger';
+            }
+        } else {
+            $cancelMessage = "Invalid Order ID provided for cancellation.";
+            $cancelMessageType = 'danger';
+        }
+    }
+    // --- END ORDER CANCELLATION LOGIC ---
+
     try {
         $stmtName = $pdo->prepare("SELECT First_name FROM Users WHERE UserID = :userId LIMIT 1");
         $stmtName->bindParam(':userId', $user_id, PDO::PARAM_INT);
@@ -109,8 +141,7 @@ try {
         $userFirstName = htmlspecialchars($_SESSION['username'] ?? 'User', ENT_QUOTES, 'UTF-8');
     }
 
-    // --- Fetch Current Orders ---
-    if (!empty($currentStatuses)) { // Ensure array is not empty before creating IN clause
+    if (!empty($currentStatuses)) {
         $inPlaceholdersCurrent = implode(',', array_fill(0, count($currentStatuses), '?'));
         $sqlCurrent = "
             SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
@@ -123,9 +154,7 @@ try {
         $currentOrders = $stmtCurrent->fetchAll();
     }
 
-
-    // --- Fetch Order History ---
-    if (!empty($historyStatuses)) { // Ensure array is not empty
+    if (!empty($historyStatuses)) {
         $inPlaceholdersHistory = implode(',', array_fill(0, count($historyStatuses), '?'));
         $sqlHistory = "
             SELECT OrderID, OrderDate, TotalAmount, OrderStatus, PaymentMethod
@@ -139,35 +168,43 @@ try {
     }
 
 } catch (PDOException $e) {
-    $dbError = "Database Connection or Query Failed: " . $e->getMessage();
+    if (empty($cancelMessage)) { 
+        $dbError = "Database Operation Failed: " . $e->getMessage();
+    }
     error_log("User Orders Page DB Error (User ID: $user_id): " . $e->getMessage());
     $currentOrders = [];
     $historyOrders = [];
-    $pdo = null;
+    if ($pdo) $pdo = null; 
 }
 
-// --- Include Navigation ---
 require 'userNav.php';
-// userNav.php is assumed to output DOCTYPE, head, opening body, header, sidenav.
 ?>
+
 
 <div class="main">
     <div style="text-align: center;"><h2>My Orders</h2></div>
 
     <div class="container-fluid mt-4">
         <div id="messageArea">
+            <?php if (!empty($cancelMessage)): ?>
+                <div class="alert alert-<?= htmlspecialchars($cancelMessageType, ENT_QUOTES, 'UTF-8') ?> alert-dismissible fade show" role="alert">
+                    <?= nl2br(htmlspecialchars($cancelMessage, ENT_QUOTES, 'UTF-8')) ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
+
             <?php if (!empty($dbError) && !$pdo): ?>
                 <div class='alert alert-danger fw-bold' role='alert'>
                     <i class="bi bi-exclamation-octagon-fill"></i> Database Connection Error: <?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?><br>
                     Your orders cannot be loaded at this time. Please try again later.
                 </div>
-            <?php elseif (!empty($dbError)): ?>
+            <?php elseif (!empty($dbError) && empty($cancelMessage)): ?>
                  <div class='alert alert-warning' role='alert'><?= htmlspecialchars($dbError, ENT_QUOTES, 'UTF-8') ?></div>
             <?php endif; ?>
         </div>
 
-        <?php if (!$pdo && !empty($dbError)): // Show DB error if connection failed before tables ?>
-            <?php else: // Proceed to show tables (even if empty) if connection was okay or error was query-related ?>
+        <?php if (!$pdo && !empty($dbError) && empty($cancelMessage)): ?>
+            <?php else: ?>
 
             <h3 class="table-section-header"><i class="bi bi-truck"></i> Current Orders</h3>
             <div class="table-container mb-5 shadow-sm bg-white rounded p-3">
@@ -200,9 +237,18 @@ require 'userNav.php';
                                         <td><?= htmlspecialchars($order['PaymentMethod'] ?? 'N/A') ?></td>
                                         <td><span class="status-badge <?= $statusClass ?>"><?= htmlspecialchars($order['OrderStatus']) ?></span></td>
                                         <td class="text-center">
-                                            <a href="userOrderDetails.php?order_id=<?= $order['OrderID'] ?>" class="btn btn-outline-info btn-sm" title="View Order Details">
+                                            <a href="userOrderDetails.php?order_id=<?= htmlspecialchars($order['OrderID']) ?>" class="btn btn-outline-info btn-sm mb-1 mb-md-0" title="View Order Details">
                                                 <i class="bi bi-eye-fill"></i> Details
                                             </a>
+                                            <?php if (strtolower($order['OrderStatus']) === 'pending'): ?>
+                                                <form method="POST" action="<?= htmlspecialchars($_SERVER["PHP_SELF"]); ?>" style="display: inline-block;" onsubmit="return confirm('Are you sure you want to cancel this order (ID: <?= htmlspecialchars($order['OrderID']) ?>)?');"> 
+                                                    <input type="hidden" name="action" value="cancel_order">
+                                                    <input type="hidden" name="order_id_to_cancel" value="<?= htmlspecialchars($order['OrderID']) ?>">
+                                                    <button type="submit" class="btn btn-outline-danger btn-cancel-xs" title="Cancel Order">
+                                                        <i class="bi bi-x-circle-fill"></i> Cancel
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -242,7 +288,7 @@ require 'userNav.php';
                                         <td><?= htmlspecialchars($order['PaymentMethod'] ?? 'N/A') ?></td>
                                         <td><span class="status-badge <?= $statusClass ?>"><?= htmlspecialchars($order['OrderStatus']) ?></span></td>
                                         <td class="text-center">
-                                             <a href="userOrderDetails.php?order_id=<?= $order['OrderID'] ?>" class="btn btn-outline-info btn-sm" title="View Order Details">
+                                             <a href="userOrderDetails.php?order_id=<?= htmlspecialchars($order['OrderID']) ?>" class="btn btn-outline-info btn-sm" title="View Order Details">
                                                <i class="bi bi-eye-fill"></i> Details
                                             </a>
                                         </td>
@@ -256,9 +302,6 @@ require 'userNav.php';
         <?php endif; ?>
     </div>
 </div>
-<?php
-// Assuming userNav.php or a separate footer include handles the closing </body> and </html>
-?>
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -269,13 +312,13 @@ require 'userNav.php';
     $(document).ready(function() {
         setTimeout(function() {
             $('#messageArea .alert').fadeOut('slow', function() { $(this).remove(); });
-        }, 5000);
+        }, 5000); 
 
         const dataTableOptions = {
              "pageLength": 10,
-             "order": [[ 1, 'desc' ]],
+             "order": [[ 1, 'desc' ]], 
              "columnDefs": [
-                 { "orderable": false, "targets": 5 } // Last column (Action)
+                 { "orderable": false, "targets": 5 } 
               ],
              "language": {
                 "search": "Filter:",
@@ -285,7 +328,7 @@ require 'userNav.php';
                 "infoFiltered": "(filtered from _MAX_ total orders)",
                 "paginate": { "first": "First", "last": "Last", "next": "Next", "previous": "Previous" },
                 "zeroRecords": "No matching orders found",
-                "emptyTable": "No orders available in this section."
+                "emptyTable": "No orders available in this section." 
             }
         };
 
@@ -293,7 +336,7 @@ require 'userNav.php';
              if ($.fn.dataTable && document.getElementById('currentOrdersTable')) {
                  $('#currentOrdersTable').DataTable({
                      ...dataTableOptions,
-                     language: {
+                     language: { 
                         ...dataTableOptions.language,
                         emptyTable: "You have no current orders (Pending, Processing, or Shipped)."
                      }
@@ -303,7 +346,7 @@ require 'userNav.php';
              if ($.fn.dataTable && document.getElementById('historyOrdersTable')) {
                   $('#historyOrdersTable').DataTable({
                       ...dataTableOptions,
-                      language: {
+                      language: { 
                          ...dataTableOptions.language,
                          emptyTable: "You have no past orders (Delivered or Cancelled)."
                       }
@@ -311,7 +354,9 @@ require 'userNav.php';
               }
         } catch(e) {
             console.error("Error initializing DataTables:", e);
-             $('#messageArea').prepend("<div class='alert alert-warning alert-dismissible fade show' role='alert'>Could not initialize table sorting/filtering features.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>");
+            if ($('#messageArea').length) { 
+                 $('#messageArea').prepend("<div class='alert alert-warning alert-dismissible fade show' role='alert'>Could not initialize advanced table features (sorting/filtering). Basic table view is available.<button type='button' class='btn-close' data-bs-dismiss='alert' aria-label='Close'></button></div>");
+            }
         }
     });
 </script>
@@ -319,7 +364,6 @@ require 'userNav.php';
 </body>
 </html>
 <?php
-// Close connection if it was opened
 if ($pdo) {
     $pdo = null;
 }

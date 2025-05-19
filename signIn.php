@@ -1,7 +1,7 @@
 <?php
 // ***** TEMPORARY: Enable FULL Error Reporting for Debugging *****
-error_reporting(E_ALL); // Keep uncommented during debugging
-ini_set('display_errors', 1); // Keep uncommented during debugging
+// error_reporting(E_ALL); // Keep uncommented during debugging
+// ini_set('display_errors', 1); // Keep uncommented during debugging
 // ***************************************************************
 
 // Make sure session is started BEFORE any output
@@ -20,7 +20,7 @@ $maxLoginAttempts = 10; // Allow 10 attempts before lockout
 
 // Define UserTypeIDs (good practice to define them, makes code clearer)
 $adminUserTypeId = 1;
-$page1UserTypeId = 2; // This is the UserTypeID that should access page1.php
+$page1UserTypeId = 2; // This is the UserTypeID that should access page1.php (presumably your customer type for checkout)
 
 // --- Login Attempt / Lockout Handling ---
 // Initialize session variables if they don't exist
@@ -72,8 +72,8 @@ if (!$isLockedOut) {
                  $error = "Username and password are required.";
             } else {
                 // --- SINGLE QUERY to Users table ---
-                // Fetch user details including the password hash, type ID, and check if active
-                $stmt = $pdo->prepare("SELECT UserID, Username, Password_hash, UserTypeID
+                // MODIFIED: Added First_name and Last_name to the SELECT statement
+                $stmt = $pdo->prepare("SELECT UserID, Username, Password_hash, UserTypeID, First_name, Last_name
                                        FROM Users
                                        WHERE Username = :username AND IsActive = TRUE");
                 $stmt->bindParam(':username', $username_input, PDO::PARAM_STR);
@@ -99,6 +99,10 @@ if (!$isLockedOut) {
                         $_SESSION['user_id'] = $user['UserID'];
                         $_SESSION['username'] = $user['Username'];
                         $_SESSION['user_type_id'] = $user['UserTypeID'];
+                        // MODIFIED: Store First_name and Last_name in session
+                        $_SESSION['user_firstname'] = $user['First_name'];
+                        $_SESSION['user_lastname'] = $user['Last_name'];
+
 
                         // --- Redirect based on UserTypeID ---
                         if ($user['UserTypeID'] == $adminUserTypeId) {
@@ -106,8 +110,8 @@ if (!$isLockedOut) {
                             header("Location: adminHome.php");
                             exit();
                         } elseif ($user['UserTypeID'] == $page1UserTypeId) {
-                            // Redirect UserType 2 to page1.php
-                            header("Location: page1.php");
+                            // Redirect UserType 2 (Customers) to page1.php (or a customer dashboard/home)
+                            header("Location: page1.php"); // Assuming page1.php is the customer landing page
                             exit();
                         } else {
                             // Authenticated, but not an admin and not type 2.

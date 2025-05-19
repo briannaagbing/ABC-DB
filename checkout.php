@@ -163,7 +163,12 @@ try {
         }
         
         // Initialize address variables for the order
-        $recipientName = htmlspecialchars(trim($_POST['name'] ?? $_SESSION['user_firstname'] ?? ''));
+        // MODIFIED: Recipient name is now derived from session, not from POST.
+        $customerFirstName = $_SESSION['user_firstname'] ?? '';
+        $customerLastName = $_SESSION['user_lastname'] ?? ''; // Assuming this session variable is set (e.g., during login)
+        $customerFullName = trim($customerFirstName . ' ' . $customerLastName);
+        $recipientName = htmlspecialchars($customerFullName);
+        
         $selectedAddressId = $_POST['selected_address_id'] ?? null;
         $paymentMethod = htmlspecialchars(trim($_POST['payment-method'] ?? ''));
         
@@ -174,7 +179,8 @@ try {
         $selectedAddressDetails = null; 
 
         // Validate form inputs first
-        if (empty($recipientName)) { $message = "Recipient's full name is required."; $messageType = 'danger'; $canProceedWithCheckout = false; } 
+        // MODIFIED: Validation for recipientName now checks the session-derived name.
+        if (empty($recipientName)) { $message = "Recipient's full name is missing or not set in your profile."; $messageType = 'danger'; $canProceedWithCheckout = false; } 
         elseif (empty($selectedAddressId) || !is_numeric($selectedAddressId)) { $message = "Please select a valid shipping address."; $messageType = 'danger'; $canProceedWithCheckout = false; } 
         elseif (empty($paymentMethod)) { $message = "Please select a payment method."; $messageType = 'danger'; $canProceedWithCheckout = false; } 
         elseif ($currentCartIsEmptyOrInvalid) { if(empty($message)) {$message = "Your cart is empty or invalid. Please check your cart."; $messageType = 'warning';} $canProceedWithCheckout = false; } 
@@ -208,7 +214,7 @@ try {
                     if ($shipStreet === null) { throw new Exception("Programming error: Attempting to insert order with NULL ShipStreetAddress when it should be non-null based on \$addressSelected logic."); } // Safeguard
                     
                     $orderStmt->execute($paramsForOrderExecute); $newOrderId = $pdo->lastInsertId();
-                    echo "<pre style='font-size:10px; background:#eee; padding:5px;'>POST-EXECUTE: Orders Insert SUCCEEDED. New Order ID: " . htmlspecialchars($newOrderId) . "</pre>";
+                    // echo "<pre style='font-size:10px; background:#eee; padding:5px;'>POST-EXECUTE: Orders Insert SUCCEEDED. New Order ID: " . htmlspecialchars($newOrderId) . "</pre>"; // DEBUG
 
                     $orderItemsStmt = $pdo->prepare("INSERT INTO OrderItems (OrderID, ProductID, Quantity, PricePerItem) VALUES (?, ?, ?, ?)");
                     if (empty($detailedCartItems)) { throw new Exception("Cart is empty before processing items loop."); }
@@ -217,19 +223,19 @@ try {
                         $productId = $item['Product_ID'] ?? null;
                         $quantityForOrder = $item['QuantityForOrder'] ?? 0; // This is the quantity from cart
                         $pricePerItem = $item['ProductPrice'] ?? 0;
-                        // echo "<pre style='font-size:10px; background:#eef; padding:5px;'>LOOP ITEM #".($itemIndex+1)." PID: ".htmlspecialchars($productId)." Qty: ".$quantityForOrder."</pre>";
+                        // echo "<pre style='font-size:10px; background:#eef; padding:5px;'>LOOP ITEM #".($itemIndex+1)." PID: ".htmlspecialchars($productId)." Qty: ".$quantityForOrder."</pre>"; // DEBUG
 
                         if ($productId && $quantityForOrder > 0 && is_numeric($pricePerItem)) {
                             //
                             // ===== STOCK UPDATE LOGIC IS NOW REMOVED FROM HERE =====
                             // The stock will be updated by an admin when order status changes to 'Shipped'
-                            // echo "<pre style='font-size:10px; background:#efe; padding:5px;'>INFO: Stock update for Product ID ".htmlspecialchars($productId)." will occur upon shipping.</pre>";
+                            // echo "<pre style='font-size:10px; background:#efe; padding:5px;'>INFO: Stock update for Product ID ".htmlspecialchars($productId)." will occur upon shipping.</pre>"; // DEBUG
                             // ===== END OF REMOVED STOCK UPDATE LOGIC =====
                             
                             // Insert into OrderItems table
                             $paramsForOrderItems = [$newOrderId, $productId, $quantityForOrder, $pricePerItem];
                             $orderItemsStmt->execute($paramsForOrderItems);
-                            // echo "<pre style='font-size:10px; background:#ffe; padding:5px;'>POST-EXECUTE: OrderItems Insert for Product ID ".htmlspecialchars($productId)." SUCCEEDED.</pre>";
+                            // echo "<pre style='font-size:10px; background:#ffe; padding:5px;'>POST-EXECUTE: OrderItems Insert for Product ID ".htmlspecialchars($productId)." SUCCEEDED.</pre>"; // DEBUG
                         } else { 
                             error_log("Checkout: Skipping invalid item in loop for OrderItems creation: Order #{$newOrderId}, Product={$productId}, Qty={$quantityForOrder}"); 
                             // Consider if this scenario should throw an error and rollback, as it implies an issue with $detailedCartItems
@@ -240,7 +246,7 @@ try {
                     $clearCartStmt->execute([$userId]);
                     
                     $pdo->commit();
-                    $message = "Thank you, " . htmlspecialchars($recipientName) . "! Your Order #{$newOrderId} has been placed successfully and is pending confirmation.";
+                    $message = "Thank you, " . htmlspecialchars($recipientName) . "! Your Order #{$newOrderId} has been placed successfully and is pending confirmation."; // $recipientName is now customer's full name
                     $messageType = 'success';
                     $detailedCartItems = []; $totalAmount = 0.00; $grandTotal = 0.00; $canProceedWithCheckout = false; // Reset for display
                 } catch (Exception $orderError) { 
@@ -280,6 +286,8 @@ try {
                 if ($currentCartIsEmptyOrInvalid){ $message = "Cannot proceed: Your cart is empty or has issues."; } 
                 else if (!$addressSelected && !empty($_POST['selected_address_id'])) { $message = "Cannot proceed: The selected shipping address is incomplete or invalid."; } 
                 else if (empty($_POST['selected_address_id'])) { $message = "Cannot proceed: Please select a shipping address."; } 
+                // MODIFIED: Added a check for recipientName being empty, though this should be caught by the earlier validation
+                else if (empty($recipientName)) { $message = "Cannot proceed: Recipient's name is missing from your profile.";}
                 else { $message = "Cannot proceed with checkout. Please ensure all details are correct."; }
                 $messageType = 'warning';
             }
@@ -313,12 +321,43 @@ require 'userNav.php';
                     // $message is already set by the PHP logic. We might not want to show the form here, just the message.
                     $showCheckoutForm = false; 
                 } elseif (!$canProceedWithCheckout) { // Covers initial load if cart empty/no addresses, or if POST makes it not proceedable
-                     $showCheckoutForm = false;
+                     // Further check: if recipient name is missing on initial load (derived from session for display)
+                     $initialFirstName = $_SESSION['user_firstname'] ?? '';
+                     $initialLastName = $_SESSION['user_lastname'] ?? '';
+                     $initialFullName = trim($initialFirstName . ' ' . $initialLastName);
+                     if (empty($initialFullName) && !$cartIsEmptyOrInvalid && !empty($savedAddresses)) { // If name is the only thing missing for an otherwise proceedable checkout
+                        if (!$message) { // Only set message if not already set by other conditions
+                            $message = "Your name is not fully set up in your profile. Please update your account information.";
+                            $messageType = 'warning';
+                        }
+                        $showCheckoutForm = false; // Don't show form if name is missing
+                     } elseif (!$canProceedWithCheckout) { // Original condition
+                        $showCheckoutForm = false;
+                     }
                 }
+
 
                 if ($showCheckoutForm) { ?>
                     <form action="<?php echo htmlspecialchars($_SERVER["PHP_SELF"]); ?>" method="POST" id="checkoutForm" class="needs-validation" novalidate>
-                        <div class="form-group"> <label for="name">Recipient Full Name</label> <input type="text" id="name" name="name" class="form-control" required value="<?php echo isset($_POST['name']) ? htmlspecialchars($_POST['name']) : htmlspecialchars($_SESSION['user_firstname'] ?? ''); ?>"> <div class="invalid-feedback">Please enter the recipient's full name.</div> </div>
+                        
+                        <div class="form-group mb-3">
+                            <label>Recipient Full Name</label>
+                            <p class="form-control-plaintext">
+                                <?php
+                                    $displayFirstName = $_SESSION['user_firstname'] ?? '';
+                                    $displayLastName = $_SESSION['user_lastname'] ?? ''; // Assuming this session variable is set
+                                    $customerFullNameToDisplay = trim($displayFirstName . ' ' . $displayLastName);
+                                    
+                                    if (empty($customerFullNameToDisplay)) {
+                                        // This should ideally be caught by PHP validation if it proceeds to POST.
+                                        // For display, this indicates an issue.
+                                        echo '<em>(Name not available - please update your profile)</em>';
+                                    } else {
+                                        echo htmlspecialchars($customerFullNameToDisplay);
+                                    }
+                                ?>
+                            </p>
+                        </div>
                         <div class="address-selection-group form-group"><h5><i class="bi bi-truck"></i> Select Shipping Address</h5> <?php if (!empty($savedAddresses)): ?><?php $first_run_static_check = true; foreach($savedAddresses as $index => $addr): $isChecked = false; $postedAddressId = $_POST['selected_address_id'] ?? null; $hasDefaultAddressInLoop = false; foreach($savedAddresses as $a) { if ($a['Is_Default']) $hasDefaultAddressInLoop = true; } if ($first_run_static_check) { static $checkedADefaultOrFirst_render = false; $first_run_static_check = false; } if ($postedAddressId !== null) { if ($postedAddressId == $addr['Address_ID']) $isChecked = true; } else { if ($addr['Is_Default'] && !$checkedADefaultOrFirst_render) { $isChecked = true; $checkedADefaultOrFirst_render = true; } elseif (!$hasDefaultAddressInLoop && $index === 0 && !$checkedADefaultOrFirst_render) { $isChecked = true; $checkedADefaultOrFirst_render = true;} } ?><div class="address-option"><input type="radio" name="selected_address_id" value="<?= htmlspecialchars((string)$addr['Address_ID']) ?>" id="addr_<?= htmlspecialchars((string)$addr['Address_ID']) ?>" required <?= $isChecked ? 'checked' : '' ?>><label for="addr_<?= htmlspecialchars((string)$addr['Address_ID']) ?>"><strong>Saved Address <?= $addr['Is_Default'] ? '(Default)' : '#' . ($index + 1) ?>:</strong><p><?= htmlspecialchars($addr['Street_Address'] ?? 'N/A - Update required') ?><br><?= htmlspecialchars($addr['Barangay']??'') ?>, <?= htmlspecialchars($addr['City']??'') ?><br><?= htmlspecialchars($addr['Province']??'') ?>, <?= htmlspecialchars($addr['Zip_code']??'') ?></p></label></div><?php endforeach; if (isset($checkedADefaultOrFirst_render)) unset($checkedADefaultOrFirst_render); ?><?php else: ?><p class="text-danger">You have no saved addresses. Please <a href="userAcc.php#addresses" class="alert-link">add an address</a>.</p><?php endif; ?><div class="invalid-feedback d-block" id="address-validation-message" style="display: none;">Please select a shipping address.</div></div>
                         <div class="form-group mt-3"><label for="payment-method">Payment Method</label><select id="payment-method" name="payment-method" class="form-select" required>
                             <option value="" <?= (!isset($_POST['payment-method']) || $_POST['payment-method'] == '') ? 'selected' : ''; ?>>-- Select Method --</option>
@@ -327,8 +366,16 @@ require 'userNav.php';
                         <button type="submit" class="btn btn-success btn-lg w-100 mt-4" <?php if (!$canProceedWithCheckout && !($isSuccessfulOrderPost || ($_SERVER["REQUEST_METHOD"] === "POST" && !$addressSelected)) ) echo 'disabled'; else if ($_SERVER["REQUEST_METHOD"] === "POST" && !$addressSelected && !$isSuccessfulOrderPost) echo 'disabled'; ?> ><i class="bi bi-lock-fill"></i> Place Order</button>
                     </form>
                 <?php } elseif (!$isSuccessfulOrderPost && empty($dbError) && empty($message)) { 
-                     if ($cartIsEmptyOrInvalid) { echo '<div class="alert alert-warning text-center">Your cart is empty or contains only out-of-stock items. <a href="userCart.php" class="alert-link">Return to Cart</a>.</div>'; } 
+                     // Condition for showing messages when form is hidden due to initial validation failures
+                     $initialFirstNameCheck = $_SESSION['user_firstname'] ?? '';
+                     $initialLastNameCheck = $_SESSION['user_lastname'] ?? '';
+                     $initialFullNameCheck = trim($initialFirstNameCheck . ' ' . $initialLastNameCheck);
+
+                     if ($cartIsEmptyOrInvalid) { echo '<div class="alert alert-warning text-center">Your cart is empty. <a href="userCart.php" class="alert-link">Return to Cart</a> or <a href="page1.php" class="alert-link">continue shopping</a>.</div>'; } 
                      elseif (empty($savedAddresses)) { echo '<div class="alert alert-warning text-center">You have no saved shipping addresses. Please <a href="userAcc.php#addresses" class="alert-link">add an address</a> to proceed.</div>'; } 
+                     elseif (empty($initialFullNameCheck) && !$cartIsEmptyOrInvalid && !empty($savedAddresses)) { // Specific message if name is the issue
+                        echo '<div class="alert alert-warning text-center">Your recipient name is not set in your profile. Please <a href="userAcc.php" class="alert-link">update your account information</a> before proceeding.</div>';
+                     }
                      else { echo '<div class="alert alert-warning text-center">Cannot proceed with checkout at this time. Please check your cart and address details.</div>'; }
                 } ?>
             </div>
@@ -339,13 +386,14 @@ require 'userNav.php';
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script> 
         (function () { 'use strict'; 
-        const cf=document.getElementById('checkoutForm'),
-        avm=document.getElementById('address-validation-message');
+        const cf=document.getElementById('checkoutForm'); // No 'name' input field for standard validation now
+        const avm=document.getElementById('address-validation-message');
         if(cf){cf.addEventListener('submit',function(ev){let sao=false;const csr=document.querySelector
         ('input[name="selected_address_id"]:checked');if(csr)sao=true;const hso=document.querySelectorAll
-        ('input[name="selected_address_id"]').length>0;if(!sao&&hso)
+        ('input[name="selected_address_id"]').length>0;if(!sao&&hso) // Check for address selection
         {if(avm)avm.style.display='block';ev.preventDefault();ev.stopPropagation();}
         else if(avm){avm.style.display='none';}
+        // Check other required fields if any, besides the now static name
         if(!cf.checkValidity()){ev.preventDefault();ev.stopPropagation();}cf.classList.add('was-validated');},
         false);}})();
     </script>
