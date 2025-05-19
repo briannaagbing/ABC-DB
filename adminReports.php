@@ -175,13 +175,32 @@ try {
 
                             if ($ordersData) {
                                 $grandTotalOrders = 0;
+                                $displayGrandTotal = false;
+                                $totalLabel = "Grand Total";
+
+                                if ($orderStatusFilterParam === 'Delivered') {
+                                    foreach ($ordersData as $order) {
+                                        $grandTotalOrders += (float)$order['TotalAmount'];
+                                    }
+                                    $displayGrandTotal = true;
+                                    $totalLabel = "Grand Total (Delivered Orders)";
+                                } elseif ($orderStatusFilterParam === 'all') {
+                                    foreach ($ordersData as $order) {
+                                        if ($order['OrderStatus'] === 'Delivered') {
+                                            $grandTotalOrders += (float)$order['TotalAmount'];
+                                        }
+                                    }
+                                    $displayGrandTotal = true; // Show total even if it's zero, but label it
+                                    $totalLabel = "Grand Total (Delivered Orders Only)";
+                                }
+                                // For 'Cancelled', $displayGrandTotal remains false, so no total row
+
                                 $reportTableHtml = '<table class="table table-bordered table-striped table-sm"><thead><tr>';
                                 $headers = ['Order ID', 'Date', 'Customer', 'Shipping To', 'Products (Qty @ Price)', 'Total', 'Status', 'Status Changed By'];
                                 foreach ($headers as $header) { $reportTableHtml .= '<th>' . htmlspecialchars($header) . '</th>'; }
                                 $reportTableHtml .= '</tr></thead><tbody>';
                                 $orderItemsStmt = $pdo->prepare("SELECT oi.Quantity, oi.PricePerItem, pt.Product_name FROM OrderItems oi JOIN ProductTable pt ON oi.ProductID = pt.Product_ID WHERE oi.OrderID = :order_id");
                                 foreach ($ordersData as $order) {
-                                    $grandTotalOrders += (float)$order['TotalAmount'];
                                     $reportTableHtml .= '<tr>';
                                     $reportTableHtml .= '<td>' . htmlspecialchars($order['OrderID']) . '</td>';
                                     $reportTableHtml .= '<td>' . htmlspecialchars(date("Y-m-d H:i", strtotime($order['OrderDate']))) . '</td>';
@@ -200,11 +219,13 @@ try {
                                     $reportTableHtml .= '</tr>';
                                 }
                                 $reportTableHtml .= '</tbody>';
-                                $reportTableHtml .= '<tfoot><tr>';
-                                $reportTableHtml .= '<td colspan="5" class="text-end fw-bold">Grand Total:</td>';
-                                $reportTableHtml .= '<td class="text-end fw-bold">₱' . htmlspecialchars(number_format($grandTotalOrders, 2)) . '</td>';
-                                $reportTableHtml .= '<td colspan="2"></td>'; 
-                                $reportTableHtml .= '</tr></tfoot>';
+                                if ($displayGrandTotal) {
+                                    $reportTableHtml .= '<tfoot><tr>';
+                                    $reportTableHtml .= '<td colspan="5" class="text-end fw-bold">' . htmlspecialchars($totalLabel) . ':</td>';
+                                    $reportTableHtml .= '<td class="text-end fw-bold">₱' . htmlspecialchars(number_format($grandTotalOrders, 2)) . '</td>';
+                                    $reportTableHtml .= '<td colspan="2"></td>'; 
+                                    $reportTableHtml .= '</tr></tfoot>';
+                                }
                                 $reportTableHtml .= '</table>';
                             }
                             break;
@@ -242,13 +263,34 @@ try {
                             $reportData = $poData;
                             if ($poData) {
                                 $grandTotalPOs = 0;
+                                $displayGrandTotalPO = false;
+                                $totalPOLabel = "Grand Total Cost";
+
+                                if ($orderStatusFilterParam === 'Received') {
+                                    foreach ($poData as $po) {
+                                        $grandTotalPOs += (float)$po['TotalCost'];
+                                    }
+                                    $displayGrandTotalPO = true;
+                                    $totalPOLabel = "Grand Total Cost (Received POs)";
+                                } elseif ($orderStatusFilterParam === 'all') {
+                                     foreach ($poData as $po) {
+                                        if ($po['Status'] === 'Received') {
+                                            $grandTotalPOs += (float)$po['TotalCost'];
+                                        }
+                                    }
+                                    $displayGrandTotalPO = true; 
+                                    $totalPOLabel = "Grand Total Cost (Received POs Only)";
+                                }
+                                if ($orderStatusFilterParam === 'Cancelled') $displayGrandTotalPO = false;
+
+
                                 $reportTableHtml = '<table class="table table-bordered table-striped table-sm"><thead><tr>';
                                 $headers = ['PO ID', 'Supplier', 'Order Date', 'Expected Delivery', 'Status', 'Total Cost', 'Placed By', 'Notes', 'Items', 'Status Changed By'];
                                 foreach ($headers as $header) { $reportTableHtml .= '<th>' . htmlspecialchars($header) . '</th>'; }
                                 $reportTableHtml .= '</tr></thead><tbody>';
                                 $poItemsStmt = $pdo->prepare("SELECT poi.QuantityOrdered, poi.CostPerItem, poi.QuantityReceived, pt.Product_name FROM PurchaseOrderItems poi JOIN ProductTable pt ON poi.ProductID = pt.Product_ID WHERE poi.PurchaseOrderID = :po_id");
                                 foreach ($poData as $po) {
-                                    $grandTotalPOs += (float)$po['TotalCost'];
+                                    // Removed total calculation from here, it's done above
                                     $reportTableHtml .= '<tr>';
                                     $reportTableHtml .= '<td>' . htmlspecialchars($po['PurchaseOrderID']) . '</td>';
                                     $reportTableHtml .= '<td>' . htmlspecialchars($po['SupplierName']) . '</td>';
@@ -268,11 +310,13 @@ try {
                                     $reportTableHtml .= '</tr>';
                                 }
                                 $reportTableHtml .= '</tbody>';
-                                $reportTableHtml .= '<tfoot><tr>';
-                                $reportTableHtml .= '<td colspan="5" class="text-end fw-bold">Grand Total Cost:</td>';
-                                $reportTableHtml .= '<td class="text-end fw-bold">₱' . htmlspecialchars(number_format($grandTotalPOs, 2)) . '</td>';
-                                $reportTableHtml .= '<td colspan="4"></td>'; 
-                                $reportTableHtml .= '</tr></tfoot>';
+                                if($displayGrandTotalPO){
+                                    $reportTableHtml .= '<tfoot><tr>';
+                                    $reportTableHtml .= '<td colspan="5" class="text-end fw-bold">' . htmlspecialchars($totalPOLabel) . ':</td>';
+                                    $reportTableHtml .= '<td class="text-end fw-bold">₱' . htmlspecialchars(number_format($grandTotalPOs, 2)) . '</td>';
+                                    $reportTableHtml .= '<td colspan="4"></td>'; 
+                                    $reportTableHtml .= '</tr></tfoot>';
+                                }
                                 $reportTableHtml .= '</table>';
                             }
                             break;
@@ -674,7 +718,7 @@ require 'adminNav.php';
             const reportTitleText = "<?= htmlspecialchars(ucwords(str_replace('_', ' ', $selectedReportType)), ENT_QUOTES, 'UTF-8') ?> Report";
             const dateRangeText = "<?= htmlspecialchars($startDateParam, ENT_QUOTES, 'UTF-8') ?> to <?= htmlspecialchars($endDateParam, ENT_QUOTES, 'UTF-8') ?>";
             const statusFilterText = "<?= (($selectedReportType === 'orders' || $selectedReportType === 'purchase_orders') && $orderStatusFilterParam !== 'all') ? 'Status: ' . htmlspecialchars(ucfirst($orderStatusFilterParam), ENT_QUOTES, 'UTF-8') : '' ?>";
-            const generatedOnText = new Date().toLocaleString(); // Standard format
+            const generatedOnText = new Date().toLocaleString(); 
             const companyName = "ABC|DB"; 
 
             console.log("Attempting to open print window...");
@@ -687,21 +731,43 @@ require 'adminNav.php';
             }
             console.log("Print window opened.");
 
-            printWindow.document.write('<html><head><title>' + reportTitleText + ' (' + dateRangeText + ')</title>');
+            printWindow.document.write('<html><head><title>' + reportTitleText + ' (' + dateRangeText.replace(/[()]/g, '') + ')</title>'); // Simpler title
             printWindow.document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" media="print">');
             printWindow.document.write('<style type="text/css" media="print">');
             printWindow.document.write(`
                 @page { 
                     size: A4 landscape; 
-                    margin: 0.5in; /* Margins for the entire page */
+                    margin: 0.5in; 
+                    
+                    @top-left {
+                        content: "${companyName}";
+                        font-size: 10pt;
+                        font-style: italic;
+                        color: #333;
+                        padding: 0.2in; /* Add padding to make it visible from edge */
+                    }
+                    @top-right {
+                        content: "Generated: ${generatedOnText}";
+                        font-size: 8pt;
+                        font-style: italic;
+                        color: #555;
+                        padding: 0.2in;
+                    }
+                    @bottom-center {
+                        content: "Page " counter(page) " of " counter(pages);
+                        font-size: 8pt;
+                        color: #555;
+                        padding: 0.2in; /* Add padding to make it visible from edge */
+                        /* border-top: 0.5px solid #ccc; */
+                    }
                 }
                 body { 
                     margin: 0; 
                     font-family: Arial, sans-serif; 
-                    font-size: 8pt; /* Base font size for table content */
+                    font-size: 7pt; /* Smaller base font for table content */
                     -webkit-print-color-adjust: exact !important; 
                     print-color-adjust: exact !important;
-                    counter-reset: page; /* Initialize page counter */
+                    counter-reset: page; 
                 }
                 .no-print { display: none !important; }
 
@@ -713,7 +779,7 @@ require 'adminNav.php';
                     font-size: 9pt; /* Font size for this header section */
                 }
                 .print-document-header .company-name {
-                    font-size: 14pt; /* Larger company name */
+                    font-size: 14pt; 
                     font-weight: bold;
                     margin-bottom: 5px;
                 }
@@ -725,64 +791,55 @@ require 'adminNav.php';
                 .print-report-title-section {
                     text-align: center;
                     margin-bottom: 15px; 
+                    padding-top: 10px;
                 }
-                .print-report-title-section h1 { 
-                    font-size: 16pt; /* Larger main report title */
+                .print-main-header h1 { 
+                    font-size: 9pt; /* Larger main report title */
                     font-weight: bold;
-                    margin-bottom: 3px;
+                    margin-bottom: 5px;
                     color: #000;
                 }
-                .print-report-title-section p {
+                .print-main-header p {
                     margin: 2px 0;
-                    font-size: 10pt; /* Sub-info font size */
+                    font-size: 8pt; /* Sub-info font size */
                     color: #333;
                 }
-
                 table { 
                     width: 100%; 
                     border-collapse: collapse !important; 
-                    margin-bottom: 10px; 
-                    table-layout: auto; 
-                    font-size: 8pt; /* Ensure table content uses this smaller font */
+                    margin-top: 10px;
+                    font-size: inherit; /* Inherit from body (7pt) */
+                    page-break-inside: auto !important; 
                 }
                 thead { 
-                    display: table-header-group !important; /* Crucial for repeating headers */
+                    display: table-header-group !important; 
+                }
+                tfoot { 
+                    display: table-footer-group !important; 
+                }
+                tr { 
+                    page-break-inside: avoid !important; 
                 }
                 th, td { 
-                    border: 1px solid #bbb !important; 
-                    padding: 3px 5px !important; 
+                    border: 1px solid #999 !important;  /* Slightly darker border for better visibility */
+                    padding: 4px !important; 
                     text-align: left; 
                     word-wrap: break-word; 
                     vertical-align: top;
+                    page-break-inside: avoid !important; 
                 }
                 thead th { 
-                    background-color: #e9ecef !important; 
+                    background-color: #e0e0e0 !important; /* Lighter grey for header */
                     font-weight: bold !important;
                     color: #000 !important; 
-                    font-size: 9pt; /* Slightly larger for table headers */
-                }
-                tbody tr { 
-                    page-break-inside: avoid !important; 
+                    font-size: 8pt; 
                 }
                 tfoot tr td {
                     font-weight: bold !important;
                     background-color: #f0f0f0 !important;
                 }
-                ul { margin:0; padding-left: 1.2em; list-style-position: inside; font-size: 8pt;} 
+                ul { margin:0; padding-left: 1.2em; list-style-position: inside; font-size: inherit;} 
                 li { margin-bottom: 0.05em; }
-
-                .print-page-footer {
-                    position: fixed;
-                    bottom: 0.25in; /* Position within the page margin */
-                    left: 0.5in;
-                    right: 0.5in;
-                    text-align: center;
-                    font-size: 8pt;
-                    color: #555;
-                }
-                .print-page-footer::after {
-                    content: "Page " counter(page) " of " counter(pages);
-                }
             `);
             printWindow.document.write('</style></head><body>');
             
@@ -795,7 +852,7 @@ require 'adminNav.php';
             // Report Title Section
             printWindow.document.write('<div class="print-report-title-section">');
             printWindow.document.write('<h1>' + reportTitleText + '</h1>');
-            printWindow.document.write('<p>Date Range: ' + dateRangeText + '</p>');
+            printWindow.document.write('<p>Date Range: ' + dateRangeText.replace(/[()]/g, '') + '</p>'); // Remove parentheses for cleaner look
             if (statusFilterText) {
                 printWindow.document.write('<p>' + statusFilterText + '</p>');
             }
@@ -825,7 +882,7 @@ require 'adminNav.php';
                     console.error("Error during print attempt:", e);
                     alert("Could not initiate print. Please try printing from the browser's menu or check console for errors: " + e.message);
                 }
-            }, 1200); 
+            }, 1200); // Delay to allow rendering
         }
     });
 </script>
